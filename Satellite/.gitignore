@@ -1,0 +1,26 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Local runtime artifacts
+.staging_skills/
+reports/
+meta_skill/.forge_workspace/
+meta_skill/.evaluation_reports/
+meta_skill/.skill_registry/
+
+# Local databases & logs
+*.db
+*.sqlite
+*.log
+
+# Secret-bearing config
+.env
+
+# IDE / OS junk
+.idea/
+.DS_Store

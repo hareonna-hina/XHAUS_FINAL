@@ -1,0 +1,3 @@
+1.完善决策树分支：添加预设管家创建openclaw应用决策分支
+2.修改控制台CLI对话回退逻辑，使用prompt_toolkit方法（cli/line_input.py）做整行读取
+3.在框架中添加加入install_skill的方法,可能对前端设计产生影响

@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>XHAUS · 全天候私人管家</title>
+<link rel="icon" type="image/png" href="assets/avatar.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- A · 落地页                                                    -->
+<!-- ============================================================ -->
+<div id="landing">
+  <header class="landing-nav">
+    <div class="brand">
+      <img class="brand-mark" src="assets/avatar.png" alt="XHAUS" />
+      <span class="brand-word">XHAUS</span>
+    </div>
+    <div class="landing-nav-actions">
+      <button id="guideBtn" class="btn btn-ghost" type="button">使用指南</button>
+      <button id="storyPingBtn" class="btn btn-ghost" type="button">检查 OpenClaw</button>
+      <button id="startBtnTop" class="btn btn-solid" type="button">开始使用</button>
+    </div>
+  </header>
+
+  <main class="landing-hero">
+    <div class="hero-inner">
+      <p class="hero-eyebrow reveal" data-reveal="1">本地运行 · 隐私至上 · 懂你的伙伴</p>
+      <h1 class="hero-title">
+        <span class="reveal" data-reveal="2">你的全天候</span>
+        <span class="reveal hero-accent" data-reveal="3">私人管家</span>
+      </h1>
+      <p class="hero-sub reveal" data-reveal="4">
+        出行、餐饮、娱乐、日程，交给一位记得你偏好、读得懂情绪、会自我成长的管家。
+        一切都在你自己的设备上运行——安静、可靠，只属于你。
+      </p>
+      <div class="hero-cta reveal" data-reveal="5">
+        <button id="startBtn" class="btn btn-solid btn-lg" type="button">开始使用</button>
+        <span class="hero-cta-note">无需账号 · 数据不出本机</span>
+      </div>
+    </div>
+
+    <aside class="hero-card reveal" data-reveal="6">
+      <div class="hero-card-head">
+        <img class="hero-avatar" src="assets/avatar.png" alt="管家头像" />
+        <div class="hero-card-id">
+          <span class="hero-card-name">Emma</span>
+          <span class="hero-card-status"><i class="pulse pulse-online"></i>在线，随时待命</span>
+        </div>
+      </div>
+      <div class="hero-card-msg">
+        <p>晚上好。今晚想轻松点吗？我记得你周三常想吃点暖胃的——要我订上次那家小馆，再把 9 点的会议挪到明早吗？</p>
+      </div>
+      <div class="hero-card-chips">
+        <span class="hero-chip">订餐厅</span>
+        <span class="hero-chip">改日程</span>
+        <span class="hero-chip">放点音乐</span>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="landing-foot reveal" data-reveal="7">
+    <span>记忆 · 情绪 · 自我进化</span>
+    <span class="dot-sep">·</span>
+    <span>OpenClaw XHAUS</span>
+  </footer>
+</div>
+
+<!-- ============================================================ -->
+<!-- B · 主应用                                                    -->
+<!-- ============================================================ -->
+<div id="appShell" hidden>
+  <div class="app-grid">
+
+    <!-- 会话侧边栏 -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-head">
+        <div class="brand brand-sm">
+          <img class="brand-mark" src="assets/avatar.png" alt="XHAUS" />
+          <span class="brand-word">XHAUS</span>
+        </div>
+        <button class="icon-btn" id="sidebarCollapseBtn" type="button" title="收起侧边栏" aria-label="收起侧边栏">
+          <svg viewBox="0 0 20 20" width="18" height="18"><path d="M12.5 5 7.5 10l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-actions">
+        <button id="newConversationBtn" class="btn btn-newchat" type="button">
+          <svg viewBox="0 0 20 20" width="17" height="17"><path d="M10 4.5v11M4.5 10h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          新对话
+        </button>
+        <button id="historyToggleBtn" class="icon-btn" type="button" title="历史对话" aria-label="历史对话">
+          <svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 5.5v4.5l3 1.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <p class="sidebar-label">历史对话</p>
+        <div id="conversationHistory" class="history-list">
+          <!-- 列表项由 app.js 注入；空态： -->
+          <div class="history-empty">
+            <p>还没有对话</p>
+            <span>开始聊天后，会话会保存在这里。</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-foot">
+        <button id="openSettingsBtn" class="foot-btn" type="button">
+          <svg viewBox="0 0 20 20" width="18" height="18"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.6 4.6l1.4 1.4M14 14l1.4 1.4M15.4 4.6 14 6M6 14l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          设置
+        </button>
+        <button id="identityBtn" class="foot-btn" type="button">
+          <svg viewBox="0 0 20 20" width="18" height="18"><circle cx="7" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.6 9.4 16.5 9.4M14 9.4v2.4M16.5 9.4v2.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          恢复码
+        </button>
+      </div>
+    </aside>
+
+    <!-- 中间主对话区 -->
+    <main class="chat">
+      <header class="topbar">
+        <button class="icon-btn topbar-menu" id="mobileMenuBtn" type="button" aria-label="菜单">
+          <svg viewBox="0 0 20 20" width="20" height="20"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+
+        <div class="agent-id">
+          <span class="agent-avatar-wrap">
+            <img class="agent-avatar" src="assets/avatar.png" alt="管家头像" />
+            <i class="agent-dot pulse pulse-online"></i>
+          </span>
+          <div class="agent-meta">
+            <div class="agent-line">
+              <span id="activeAgentName" class="agent-name">管家</span>
+              <span id="xhausStatus" class="status-chip"><i class="pulse pulse-idle"></i><span class="status-text">待激活</span></span>
+            </div>
+            <div id="conversationTitle" class="conversation-title">新对话</div>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <span id="openclawStatus" class="status-chip status-chip-quiet"><i class="pulse pulse-idle"></i><span class="status-text">OpenClaw 未检测</span></span>
+          <button id="renameConversationBtn" class="icon-btn" type="button" title="重命名对话" aria-label="重命名对话">
+            <svg viewBox="0 0 20 20" width="17" height="17"><path d="M12.5 4.5 15.5 7.5 7 16l-3.2.7L4.5 13.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="chat-scroll" id="chatScroll">
+        <div id="messages" class="messages">
+          <!-- 消息由 app.js 注入。空态： -->
+          <div class="empty-state">
+            <img class="empty-avatar" src="assets/avatar.png" alt="管家头像" />
+            <h2 class="empty-greeting">晚上好，我是 <span class="empty-name">管家</span></h2>
+            <p class="empty-sub">今天想让我帮你安排点什么？随便聊聊也好。</p>
+            <div class="quick-grid">
+              <button class="quick-chip" data-prompt="帮我安排一次本周末的出行" type="button">
+                <span class="quick-ico">🧭</span>
+                <span class="quick-tt"><b>出行</b>本周末去哪走走</span>
+              </button>
+              <button class="quick-chip" data-prompt="推荐今晚附近适合的餐厅并帮我预订" type="button">
+                <span class="quick-ico">🍜</span>
+                <span class="quick-tt"><b>餐饮</b>今晚吃点什么</span>
+              </button>
+              <button class="quick-chip" data-prompt="给我推荐一部今晚适合看的电影" type="button">
+                <span class="quick-ico">🎬</span>
+                <span class="quick-tt"><b>娱乐</b>放松一下</span>
+              </button>
+              <button class="quick-chip" data-prompt="梳理我明天的日程并提醒我重要事项" type="button">
+                <span class="quick-ico">🗓️</span>
+                <span class="quick-tt"><b>日程</b>看看明天安排</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="composer">
+        <form id="chatForm" class="composer-form">
+          <div class="composer-box">
+            <textarea id="messageInput" class="composer-input" rows="1" placeholder="给管家发消息…" autocomplete="off"></textarea>
+            <button type="submit" class="send-btn" aria-label="发送">
+              <svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 12h13M12 5.5 18.5 12 12 18.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <p class="composer-hint">管家在本地运行，回复仅供参考。回车发送，Shift + 回车换行。</p>
+        </form>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ========================================================== -->
+  <!-- C · 设置抽屉                                                 -->
+  <!-- ========================================================== -->
+  <div id="settingsDrawer" class="drawer" hidden>
+    <div class="drawer-backdrop" data-close-settings></div>
+    <aside class="drawer-panel" role="dialog" aria-label="设置">
+      <header class="drawer-head">
+        <h2 class="drawer-title">设置</h2>
+        <button id="closeSettingsBtn" class="icon-btn" type="button" aria-label="关闭设置">
+          <svg viewBox="0 0 20 20" width="18" height="18"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+
+      <nav class="drawer-tabs" role="tablist">
+        <button class="drawer-tab is-active" data-tab="runtime" type="button">管家与运行时</button>
+        <button class="drawer-tab" data-tab="skills" type="button">技能</button>
+        <button class="drawer-tab" data-tab="memory" type="button">记忆与进化</button>
+      </nav>
+
+      <div class="drawer-body">
+
+        <!-- 分区 1 · 管家与运行时 -->
+        <section class="tab-panel is-active" data-panel="runtime">
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <div>
+                <h3 class="card-title">运行状态</h3>
+                <p class="card-desc">激活管家后即可开始对话。</p>
+              </div>
+              <span class="runtime-pid">PID <code id="runtimePid">—</code></span>
+            </div>
+            <div class="btn-row">
+              <button id="activateBtn" class="btn btn-solid" type="button">激活管家</button>
+              <button id="stopXhausBtn" class="btn btn-outline" type="button">停止</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3 class="card-title">激活向导</h3>
+            <p class="card-desc">按提示一问一答，或从下方选择一个管家人设。</p>
+
+            <div id="xhausPrompt" class="wizard-prompt">点击「激活管家」开始引导。</div>
+
+            <div id="personaChoices" class="persona-grid">
+              <!-- 人设按钮由 app.js 渲染，class .persona-choice[data-index][data-label]，删除 .persona-delete[data-id] -->
+              <p class="list-empty">激活后这里会出现可选的管家人设。</p>
+            </div>
+
+            <p id="wsHistory" class="ws-history" hidden></p>
+
+            <div class="wizard-input-row">
+              <input id="wizardInput" class="field" type="text" placeholder="在此作答…" autocomplete="off" />
+              <button id="sendWizardBtn" class="btn btn-solid btn-sm" type="button">发送</button>
+              <button id="sendEmptyBtn" class="btn btn-outline btn-sm" type="button">默认 / 跳过</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h3 class="card-title">运行日志</h3>
+              <button class="link-btn" type="button" data-expand-source="#runtimeLog" data-expand-title="运行日志">放大查看</button>
+            </div>
+            <pre id="runtimeLog" class="logbox">等待激活…</pre>
+          </div>
+        </section>
+
+        <!-- 分区 2 · 技能 -->
+        <section class="tab-panel" data-panel="skills">
+          <div class="panel-card">
+            <h3 class="card-title">从服务器路径安装</h3>
+            <p class="card-desc">输入服务器上的技能目录路径并安装。</p>
+            <div class="wizard-input-row">
+              <input id="skillPath" class="field" type="text" placeholder="技能目录路径，如 skills/booking" autocomplete="off" />
+              <button id="installSkillBtn" class="btn btn-solid btn-sm" type="button">添加 Skill</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3 class="card-title">粘贴内容创建</h3>
+            <div class="field-stack">
+              <label class="field-label">技能名称
+                <input id="skillName" class="field" type="text" placeholder="例如：餐厅预订" autocomplete="off" />
+              </label>
+              <label class="field-label">SKILL.md 内容
+                <textarea id="skillContent" class="field field-area" rows="5" placeholder="在此粘贴 SKILL.md 的内容…"></textarea>
+              </label>
+              <label class="switch-row">
+                <input id="forceSkill" type="checkbox" />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+                <span class="switch-text">覆盖同名技能</span>
+              </label>
+            </div>
+            <p id="skillResult" class="result-line"></p>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h3 class="card-title">已装技能</h3>
+              <button class="link-btn" type="button" data-expand-source="#skillList" data-expand-title="已装技能">放大查看</button>
+            </div>
+            <div id="skillList" class="managed-list">
+              <p class="list-empty">还没有安装任何技能。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 分区 3 · 记忆与自我进化 -->
+        <section class="tab-panel" data-panel="memory">
+          <div class="panel-card">
+            <h3 class="card-title">自我认知文档</h3>
+            <p class="card-desc">让管家更懂自己——记录人设、原则与背景。</p>
+            <div class="field-stack">
+              <label class="field-label">标题
+                <input id="cogTitle" class="field" type="text" placeholder="例如：我的偏好" autocomplete="off" />
+              </label>
+              <label class="field-label">内容
+                <textarea id="cogContent" class="field field-area" rows="5" placeholder="在此记录内容…"></textarea>
+              </label>
+              <button id="saveCogBtn" class="btn btn-solid btn-sm btn-self-start" type="button">添加文档</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h3 class="card-title">文档列表</h3>
+              <button class="link-btn" type="button" data-expand-source="#cogList" data-expand-title="自我认知文档">放大查看</button>
+            </div>
+            <div id="cogList" class="managed-list">
+              <p class="list-empty">还没有文档。</p>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <div>
+                <h3 class="card-title">Satellite 自动进化</h3>
+                <p class="card-desc" id="satelliteStatus">未运行</p>
+              </div>
+              <button id="runSatelliteBtn" class="btn btn-outline btn-sm" type="button">立即运行</button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+  </div>
+
+</div>
+
+<!-- ============================================================ -->
+<!-- 详情查看弹层（只读）                                            -->
+<!-- ============================================================ -->
+<div id="detailOverlay" class="overlay" hidden>
+  <div class="overlay-backdrop" data-close-detail></div>
+  <div class="overlay-panel" role="dialog" aria-label="详情">
+    <header class="overlay-head">
+      <h3 id="detailTitle" class="overlay-title">详情</h3>
+      <button id="closeDetailBtn" class="icon-btn" type="button" aria-label="关闭">
+        <svg viewBox="0 0 20 20" width="18" height="18"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <pre id="detailContent" class="overlay-pre"></pre>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 编辑器弹层                                                     -->
+<!-- ============================================================ -->
+<div id="editorOverlay" class="overlay" hidden>
+  <div class="overlay-backdrop" data-close-editor></div>
+  <div class="overlay-panel" role="dialog" aria-label="编辑">
+    <header class="overlay-head">
+      <div class="overlay-head-titles">
+        <span id="editorKind" class="overlay-kind">编辑</span>
+        <h3 id="editorTitle" class="overlay-title">标题</h3>
+      </div>
+      <button id="closeEditorBtn" class="icon-btn" type="button" aria-label="关闭">
+        <svg viewBox="0 0 20 20" width="18" height="18"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <textarea id="editorContent" class="overlay-editor"></textarea>
+    <footer class="overlay-foot">
+      <button id="deleteEditorBtn" class="btn btn-danger btn-sm" type="button">删除</button>
+      <div class="overlay-foot-right">
+        <button id="closeEditorBtn2" class="btn btn-outline btn-sm" type="button" onclick="document.getElementById('closeEditorBtn').click()">取消</button>
+        <button id="saveEditorBtn" class="btn btn-solid btn-sm" type="button">保存</button>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- 全局 toast -->
+<div id="toast" class="toast" hidden></div>
+
+<script src="app.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

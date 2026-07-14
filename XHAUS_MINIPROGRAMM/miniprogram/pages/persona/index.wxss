@@ -1,0 +1,281 @@
+@import "../shared.wxss";
+
+.persona-page {
+  padding-bottom: 38rpx;
+}
+
+.current-butler {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 244rpx;
+  overflow: hidden;
+  padding: 28rpx 26rpx;
+  border: 2rpx solid #ffd2cc;
+  border-radius: 27rpx;
+  background: linear-gradient(105deg, #fff8f6, #ffe7e1);
+  box-sizing: border-box;
+}
+
+.current-avatar {
+  width: 166rpx;
+  height: 166rpx;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 4rpx solid #fff;
+  box-shadow: 0 12rpx 34rpx rgba(112, 47, 35, 0.14);
+}
+
+.current-info {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-width: 0;
+  margin-left: 28rpx;
+}
+
+.current-name-row,
+.name-line,
+.tag-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.name-line {
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.current-name {
+  max-width: 260rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #5c1d12;
+  font-size: 34rpx;
+  font-weight: 900;
+}
+
+.current-badge,
+.small-badge {
+  padding: 6rpx 14rpx;
+  border: 2rpx solid #ffc7c0;
+  border-radius: 999rpx;
+  color: #ff6068;
+  font-size: 20rpx;
+  font-weight: 900;
+  background: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+}
+
+.small-badge {
+  flex: 0 0 auto;
+  min-width: 58rpx;
+  text-align: center;
+}
+
+.current-desc {
+  display: block;
+  margin-top: 18rpx;
+  color: #7d5148;
+  font-size: 26rpx;
+  line-height: 1.42;
+}
+
+.tag-row {
+  flex-wrap: wrap;
+  margin-top: 22rpx;
+}
+
+.tag {
+  padding: 8rpx 16rpx;
+  border: 2rpx solid #f4d8d2;
+  border-radius: 14rpx;
+  background: rgba(255, 255, 255, 0.72);
+  color: #8a4f42;
+  font-size: 21rpx;
+}
+
+.current-art {
+  position: absolute;
+  right: -4rpx;
+  bottom: -8rpx;
+  width: 245rpx;
+  height: 228rpx;
+  border-radius: 0 26rpx 26rpx 0;
+  opacity: 0.9;
+}
+
+.butler-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.butler-card {
+  display: flex;
+  align-items: center;
+  min-height: 168rpx;
+  padding: 26rpx;
+  border: 2rpx solid #f4d9d3;
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, 0.84);
+  box-sizing: border-box;
+}
+
+.create-butler-card {
+  display: flex;
+  align-items: center;
+  min-height: 150rpx;
+  margin-top: 20rpx;
+  padding: 26rpx;
+  border: 2rpx solid #f4d9d3;
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, 0.84);
+  box-sizing: border-box;
+}
+
+.create-plus {
+  width: 128rpx;
+  height: 128rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border: 2rpx dashed #ffaaa5;
+  border-radius: 50%;
+  background: #fff6f4;
+  color: #ff6566;
+  font-size: 58rpx;
+}
+
+.butler-avatar {
+  width: 128rpx;
+  height: 128rpx;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 4rpx solid #fff;
+  box-shadow: 0 12rpx 26rpx rgba(112, 47, 35, 0.1);
+}
+
+.butler-main {
+  flex: 1;
+  min-width: 0;
+  margin-left: 26rpx;
+}
+
+.butler-name {
+  min-width: 0;
+  flex: 1;
+  max-width: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #5c1d12;
+  font-size: 34rpx;
+  font-weight: 900;
+}
+
+.butler-desc,
+.butler-skill {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.butler-desc {
+  margin-top: 12rpx;
+  color: #7f5d56;
+  font-size: 24rpx;
+}
+
+.butler-skill {
+  display: inline-block;
+  max-width: 360rpx;
+  margin-top: 16rpx;
+  padding: 7rpx 12rpx;
+  border-radius: 10rpx;
+  background: #fff5ec;
+  color: #9c6b55;
+  font-size: 20rpx;
+}
+
+.butler-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10rpx;
+}
+
+.switch-button {
+  min-width: 118rpx;
+  min-height: 58rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx solid #ffbbb4;
+  border-radius: 999rpx;
+  color: #ff6068;
+  font-size: 24rpx;
+  font-weight: 900;
+}
+
+.mini-delete {
+  color: #a8847d;
+  font-size: 20rpx;
+}
+
+.footer-note {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  min-height: 108rpx;
+  margin-top: 28rpx;
+  overflow: hidden;
+  padding: 22rpx 26rpx;
+  border: 2rpx solid #ffd2cc;
+  border-radius: 20rpx;
+  background: linear-gradient(105deg, #fff4f1, #ffe5df);
+  box-sizing: border-box;
+}
+
+.gift-icon {
+  width: 72rpx;
+  height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #ffe7e3;
+  color: #ff6a67;
+  font-size: 34rpx;
+}
+
+.note-title,
+.note-text {
+  display: block;
+}
+
+.note-title {
+  color: #5c1d12;
+  font-size: 28rpx;
+  font-weight: 900;
+}
+
+.note-text {
+  margin-top: 8rpx;
+  color: #9a756d;
+  font-size: 22rpx;
+}
+
+.note-bear {
+  position: absolute;
+  right: -8rpx;
+  bottom: -28rpx;
+  width: 166rpx;
+  height: 126rpx;
+  border-radius: 50%;
+}

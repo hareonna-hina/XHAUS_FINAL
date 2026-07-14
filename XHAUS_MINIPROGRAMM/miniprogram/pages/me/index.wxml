@@ -1,0 +1,87 @@
+<view class="xhaus-subpage me-page">
+  <view style="height: {{safeTop}}px;"></view>
+
+  <view class="me-header">
+    <view></view>
+    <view class="me-title">我的</view>
+    <view class="header-actions">
+      <view class="circle-button small notice-dot" bindtap="showOverviewStatus">♧</view>
+      <view class="circle-button small" bindtap="openMeMenu">•••</view>
+    </view>
+  </view>
+
+  <view class="recovery-card">
+    <view class="card-top">
+      <view class="big-icon">🔒</view>
+      <view>
+        <text class="card-title">恢复码</text>
+        <text class="card-subtitle">用于找回你的 XHAUS 数据</text>
+      </view>
+      <text class="spark">✦</text>
+    </view>
+
+    <view class="code-box">
+      <text>{{revealCode ? bindCode : maskedBindCode}}</text>
+    </view>
+
+    <view class="action-row">
+      <view class="coral-button action-button" bindtap="showBindCode">◉ {{revealCode ? '隐藏恢复码' : '查看恢复码'}}</view>
+      <view class="ghost-button action-button" bindtap="copyBindCode">▣ 复制恢复码</view>
+    </view>
+    <view class="restore-account-button" bindtap="restoreIdentity">使用已有恢复码恢复账户 ›</view>
+  </view>
+
+  <view class="profile-card">
+    <view class="card-top">
+      <view class="big-icon house">🏠</view>
+      <view>
+        <text class="card-title">我的 XHAUS ❤</text>
+      </view>
+      <text class="spark">✦</text>
+    </view>
+
+    <view class="info-list">
+      <view class="info-row" bindtap="openPersona">
+        <view class="row-icon">👤</view>
+        <text>当前管家：{{currentButler}}</text>
+      </view>
+      <view class="info-row" bindtap="openSkill">
+        <view class="row-icon">⭐</view>
+        <text>已开启 Skill：{{skillCount}} 个</text>
+      </view>
+      <view class="info-row" bindtap="openMemory">
+        <view class="row-icon">📋</view>
+        <text>记忆条目：最近更新 {{memoryCount}} 条</text>
+      </view>
+      <view class="info-row" bindtap="openMemory">
+        <view class="row-icon">🪐</view>
+        <text>Satellite：{{satelliteLabel}}</text>
+      </view>
+    </view>
+
+    <image class="profile-bear" src="../../images/xhaus/dog5.jpg" mode="aspectFill" />
+  </view>
+
+  <view class="bottom-nav">
+    <view class="nav-item" bindtap="goHome">
+      <text class="nav-icon">⌂</text>
+      <text>首页</text>
+    </view>
+    <view class="nav-item" bindtap="openPersona">
+      <text class="nav-icon">♙</text>
+      <text>管家</text>
+    </view>
+    <view class="nav-item" bindtap="openSkill">
+      <text class="nav-icon">☆</text>
+      <text>Skill</text>
+    </view>
+    <view class="nav-item" bindtap="openMemory">
+      <text class="nav-icon">♡</text>
+      <text>记忆</text>
+    </view>
+    <view class="nav-item active">
+      <text class="nav-icon">♁</text>
+      <text>我的</text>
+    </view>
+  </view>
+</view>

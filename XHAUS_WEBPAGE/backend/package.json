@@ -1,0 +1,24 @@
+{
+  "name": "xhaus-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "XHAUS backend gateway for OpenClaw HTTP chat",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node src/server.js",
+    "start": "node src/server.js",
+    "models:sync": "node scripts/sync-openclaw-models.js",
+    "models:check": "node scripts/sync-openclaw-models.js --dry-run",
+    "test": "node --test src/fusion/fusion.test.js src/services/agentHarness/openclawError.test.js src/services/agentHarness/runController.test.js src/services/gui/guiModelRegistry.test.js src/services/gui/mobileGymRunner.test.js src/services/llm/frontendModelSelector.test.js src/services/llm/modelRegistry.test.js src/services/llm/modelRouter.test.js src/services/llm/openclawCatalog.test.js src/services/llm/taskModelContext.test.js src/services/managedActivationService.test.js src/services/personaProfileService.test.js src/services/projectPaths.test.js src/services/satelliteFrontend.test.js src/services/satelliteRuntime.test.js src/services/satelliteService.test.js src/services/uiLayering.test.js",
+    "lint": "node --check src/server.js && node --check src/routes/chat.js && node --check src/routes/fusion.js && node --check src/routes/gui.js && node --check src/routes/xhaus.js && node --check src/services/agentHarness/contextManager.js && node --check src/services/agentHarness/runController.js && node --check src/services/gui/guiModelRegistry.js && node --check src/services/gui/mobileGymRunner.js && node --check src/services/llm/providerRegistry.js && node --check src/services/llm/modelRegistry.js && node --check src/services/llm/modelRouter.js && node --check src/services/llm/openclawCatalog.js && node --check src/services/llm/taskModelContext.js && node --check src/services/managedActivationService.js && node --check src/services/openclawClient.js && node --check src/services/satelliteService.js && node --check src/services/xhausTools/registry.js && node --check src/services/fusionOrchestratorService.js && node --check src/services/fusionWorkspaceService.js && node --check src/services/fusionArtifactService.js && node --check scripts/sync-openclaw-models.js && node --check public/app.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "ioredis": "^5.4.1",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

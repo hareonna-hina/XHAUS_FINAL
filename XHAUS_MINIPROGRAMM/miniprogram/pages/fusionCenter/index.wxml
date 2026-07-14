@@ -1,0 +1,51 @@
+<view class="fusion-page">
+  <view style="height: {{safeTop}}px;"></view>
+  <view class="fusion-header">
+    <view class="header-btn" bindtap="goBack">‹</view>
+    <view class="header-title"><text>计划中心</text><text>App Fusion</text></view>
+    <view class="header-btn more" bindtap="openMenu">•••</view>
+  </view>
+
+  <view wx:if="{{!artifact}}" class="empty-state">当前对话还没有 App Fusion 计划。</view>
+
+  <block wx:else>
+    <scroll-view class="center-scroll" scroll-y="true">
+      <view class="summary-card">
+        <view class="summary-copy">
+          <view class="summary-title-row"><text class="summary-title">{{artifact.title}}</text><text class="summary-status">{{artifact.statusLabel}}</text></view>
+          <text class="summary-date">{{artifact.dateText}} · 来自当前对话</text>
+          <text class="summary-note">{{artifact.source_message || '管家正在整合相关服务与数据'}}</text>
+        </view>
+        <image src="../../images/xhaus/dog3.jpg" mode="aspectFill"></image>
+      </view>
+
+      <view class="progress-card">
+        <view class="section-row"><text>整合进度</text><text>{{artifact.progress.completed}} / {{artifact.progress.total}} 项已完成</text></view>
+        <view wx:for="{{artifact.steps}}" wx:key="id" class="step-row" data-id="{{item.id}}" bindtap="openDetail">
+          <view class="step-dot {{item.completed ? 'done' : item.active ? 'active' : ''}}">{{item.completed ? '✓' : item.index}}</view>
+          <view class="step-copy"><text>{{item.title}}</text><text>{{item.sourceLabel}}</text></view>
+          <text class="step-status">{{item.statusLabel}}</text><text class="step-arrow">›</text>
+        </view>
+      </view>
+
+      <view class="preview-card">
+        <text class="preview-title">计划预览</text>
+        <view wx:for="{{artifact.timeline}}" wx:key="time" class="timeline-row">
+          <view class="timeline-mark"></view><text class="timeline-time">{{item.time}}</text><text class="timeline-text">{{item.text}}</text>
+        </view>
+        <view class="more-plan" bindtap="openDetail">查看更多 ›</view>
+      </view>
+
+      <view class="full-plan-btn" bindtap="openDetail">查看完整计划</view>
+      <view class="scroll-safe"></view>
+    </scroll-view>
+  </block>
+
+  <view class="bottom-nav">
+    <view class="nav-item active" bindtap="goHome"><text class="nav-icon">⌂</text><text>首页</text></view>
+    <view class="nav-item" bindtap="openPersona"><text class="nav-icon">♙</text><text>管家</text></view>
+    <view class="nav-item" bindtap="openSkill"><text class="nav-icon">☆</text><text>Skill</text></view>
+    <view class="nav-item" bindtap="openMemory"><text class="nav-icon">♡</text><text>记忆</text></view>
+    <view class="nav-item" bindtap="openMe"><text class="nav-icon">♙</text><text>我的</text></view>
+  </view>
+</view>

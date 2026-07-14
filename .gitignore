@@ -1,0 +1,39 @@
+# Local secrets and private application configuration
+.env
+.env.*
+!.env.example
+project.private.config.json
+
+# Dependencies and local language environments
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Runtime data, generated reports, databases and logs
+server_runtime/
+runtime/
+runs/
+reports/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+
+# Build and tool caches
+dist/
+build/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.npm/
+.pnpm-store/
+.forge_workspace/
+.run/
+
+# Operating-system and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini

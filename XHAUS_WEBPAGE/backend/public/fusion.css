@@ -1,0 +1,290 @@
+.fusion-canvas {
+  border-radius: 28px !important;
+  background:
+    radial-gradient(circle at 12% -6%, rgba(255, 255, 255, 0.88), transparent 34%),
+    radial-gradient(circle at 90% 112%, rgba(234, 198, 162, 0.28), transparent 32%),
+    linear-gradient(165deg, rgba(255, 253, 249, 0.52), rgba(249, 228, 206, 0.36)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.62) !important;
+  box-shadow:
+    0 28px 58px rgba(126, 82, 50, 0.22),
+    0 8px 24px rgba(255, 247, 238, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(42px) saturate(1.2) !important;
+  -webkit-backdrop-filter: blur(42px) saturate(1.2) !important;
+}
+
+.fusion-canvas-header {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(250, 236, 219, 0.16)) !important;
+}
+
+.fusion-graph {
+  background:
+    radial-gradient(circle at 88% 4%, rgba(255, 255, 255, 0.42), transparent 30%),
+    linear-gradient(180deg, rgba(252, 244, 236, 0.36), rgba(244, 227, 209, 0.24)) !important;
+}
+
+.fusion-visibility-chip.is-on {
+  background: #2b2620 !important;
+}
+
+.fusion-node {
+  border-radius: 24px !important;
+  background: linear-gradient(165deg, #f8f1e8, #f4e5d4 68%, #efddc9) !important;
+  border: 1px solid rgba(154, 119, 78, 0.16) !important;
+  box-shadow:
+    12px 14px 24px rgba(150, 111, 72, 0.22),
+    -8px -8px 18px rgba(255, 252, 247, 0.86),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+.fusion-node.is-type-navigation {
+  background: linear-gradient(160deg, #ebf2ff, #dbe9ff 62%, #d1e2ff) !important;
+  border-color: rgba(83, 126, 192, 0.24) !important;
+}
+
+.fusion-node-status {
+  background: #efe1cf !important;
+  box-shadow: inset 2px 2px 6px rgba(198, 164, 131, 0.4), inset -2px -2px 6px rgba(255, 255, 255, 0.86) !important;
+}
+
+.fusion-route-map {
+  border-radius: 16px !important;
+  border: 1px solid rgba(127, 159, 193, 0.28) !important;
+  background: linear-gradient(180deg, rgba(232, 244, 255, 0.84), rgba(212, 229, 246, 0.82)) !important;
+}
+
+.fusion-route-map.is-live::before {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0)) !important;
+  opacity: 1 !important;
+}
+
+.fusion-route-map img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+.fusion-route-map-canvas {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 2 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  border-radius: inherit !important;
+  overflow: hidden !important;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+.fusion-route-map.is-map-ready .fusion-route-map-canvas {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.fusion-route-map.is-map-ready .fusion-route-map-fallback,
+.fusion-route-map.is-map-ready .fusion-route-empty,
+.fusion-route-map.is-map-ready .fusion-route-pin {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.fusion-route-map-fallback {
+  transition: opacity 180ms ease;
+}
+
+.fusion-route-map-error {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(255, 248, 240, 0.92);
+  color: #8c4d36;
+  box-shadow: inset 0 0 0 1px rgba(214, 163, 126, 0.24);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.fusion-route-map-error[hidden] {
+  display: none !important;
+}
+
+.fusion-active-route .fusion-route-map-canvas {
+  max-height: 150px;
+}
+
+.fusion-edge-layer .fusion-edge-sequence {
+  stroke: rgba(133, 96, 57, 0.78) !important;
+  stroke-width: 3 !important;
+}
+
+.fusion-edge-layer .fusion-edge-causal {
+  stroke: rgba(92, 78, 60, 0.72) !important;
+  stroke-width: 2.8 !important;
+}
+
+.fusion-edge-layer .fusion-edge-compare {
+  stroke: rgba(148, 114, 74, 0.66) !important;
+  stroke-width: 2.6 !important;
+}
+
+@media (max-width: 900px) {
+  .fusion-canvas {
+    border-radius: 22px !important;
+  }
+
+  .fusion-active-route {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .fusion-active-route .fusion-route-map {
+    max-width: 100% !important;
+  }
+
+  .fusion-route-map-canvas,
+  .fusion-active-route .fusion-route-map-canvas {
+    max-height: 140px;
+  }
+}
+
+.fusion-canvas.is-linear {
+  border-radius: 30px !important;
+  background:
+    radial-gradient(circle at 12% -6%, rgba(255, 255, 255, 0.88), transparent 34%),
+    radial-gradient(circle at 90% 112%, rgba(234, 198, 162, 0.28), transparent 32%),
+    linear-gradient(165deg, rgba(255, 253, 249, 0.52), rgba(249, 228, 206, 0.36)) !important;
+  border-color: rgba(255, 255, 255, 0.62) !important;
+  box-shadow:
+    0 28px 58px rgba(126, 82, 50, 0.22),
+    0 8px 24px rgba(255, 247, 238, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(42px) saturate(1.2) !important;
+  -webkit-backdrop-filter: blur(42px) saturate(1.2) !important;
+}
+
+.fusion-canvas.is-linear .fusion-canvas-header {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(250, 236, 219, 0.16)) !important;
+}
+
+.fusion-canvas.is-linear .fusion-graph {
+  background:
+    radial-gradient(circle at 88% 4%, rgba(255, 255, 255, 0.42), transparent 30%),
+    linear-gradient(180deg, rgba(252, 244, 236, 0.36), rgba(244, 227, 209, 0.24)) !important;
+}
+
+body.fusion-open .xhaus-chat-home .runtime-panel {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+}
+
+.fusion-stage-detail {
+  min-width: 64px;
+  color: #4f9f5f !important;
+  background: rgba(232, 249, 234, 0.9) !important;
+  box-shadow: inset 0 0 0 1px rgba(146, 206, 154, 0.28) !important;
+}
+
+.fusion-stage-detail.is-open {
+  color: #fff !important;
+  background: linear-gradient(135deg, #68bd74, #4f9f5f) !important;
+  box-shadow: 0 12px 22px rgba(79, 159, 95, 0.18) !important;
+}
+
+.fusion-active-body.is-history-detail {
+  margin-top: 2px;
+}
+
+.fusion-schedule-calendar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fusion-schedule-day {
+  min-width: 0;
+  border-radius: 14px;
+  padding: 10px;
+  background: rgba(255, 251, 246, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(220, 164, 122, 0.14);
+}
+
+.fusion-schedule-day.is-plan-day {
+  background: rgba(255, 239, 226, 0.88);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 126, 102, 0.24),
+    0 10px 20px rgba(235, 112, 88, 0.12);
+}
+
+.fusion-schedule-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fusion-schedule-day-head span {
+  overflow: hidden;
+  color: rgba(120, 78, 50, 0.68);
+  font-size: 10px;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fusion-schedule-day-head strong {
+  color: #ff6f63;
+  font-size: 24px;
+  font-weight: 950;
+  line-height: 1;
+}
+
+.fusion-schedule-day-date {
+  margin-top: 4px;
+  color: rgba(110, 78, 54, 0.62);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.fusion-schedule-items {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.fusion-schedule-items span {
+  min-width: 0;
+  border-radius: 9px;
+  padding: 6px 7px;
+  color: rgba(87, 61, 43, 0.82);
+  background: rgba(255, 255, 255, 0.62);
+  font-size: 10px;
+  font-weight: 850;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.fusion-schedule-items.is-empty span {
+  color: rgba(116, 86, 62, 0.52);
+}
+
+@media (max-width: 900px) {
+  .fusion-schedule-calendar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenClaw XHAUS</title>
+    <link rel="stylesheet" href="./styles.css?v=20260706-persona-copy-v1" />
+    <link rel="stylesheet" href="./ui-sample-main.css?v=20260714-ui-repair-v7" />
+    <link rel="stylesheet" href="./satellite-review.css?v=20260714-satellite-review-v3" />
+    <link rel="stylesheet" href="./fusion.css?v=20260703-fusion-linear-workflow-v6" />
+  </head>
+  <body>
+    <section id="landing" class="landing landing-start-ui" aria-label="XHAUS 启动页">
+      <div class="start-viewport">
+        <div class="start-stage" id="startStage">
+          <button id="startBtn" class="start-hotspot start-hotspot-primary" type="button" aria-label="开始使用"></button>
+          <button id="guideBtn" class="start-hotspot start-hotspot-guide" type="button" aria-label="使用指南"></button>
+          <button id="startBtnTop" class="start-hidden-action" type="button" tabindex="-1" aria-hidden="true"></button>
+          <button id="storyPingBtn" class="start-hidden-action" type="button" tabindex="-1" aria-hidden="true"></button>
+        </div>
+      </div>
+    </section>
+
+    <main id="appShell" class="shell app-shell xhaus-chat-home" hidden>
+      <div class="sample-scene-bg" aria-hidden="true"></div>
+      <div class="sample-dust" aria-hidden="true"></div>
+
+      <div class="sample-wrap">
+        <section class="sample-board">
+          <header class="top-brand">
+            <span class="brand-mark">
+              <img src="./assets/xhaus-logo.png" alt="" />
+            </span>
+            <div class="brand-copy">XHAUS</div>
+          </header>
+
+          <section class="top-status" aria-label="运行状态">
+            <div class="pill" id="xhausStatus">
+              <span class="pill-icon">⌂</span>
+              <span class="dot"></span>
+              <span class="status-text">XHAUS 检测中</span>
+            </div>
+            <div class="pill" id="openclawStatus">
+              <span class="pill-icon">☼</span>
+              <span class="dot pulse-muted"></span>
+              <span class="status-text">OpenClaw 检测中</span>
+            </div>
+            <button class="pill butler-pill control-entry" type="button" data-open-control="runtime">
+              <span>当前管家：</span>
+              <span class="avatar"><img src="./assets/butler-default.png" alt="" /></span>
+              <strong id="activeAgentName">默认管家</strong>
+            </button>
+          </section>
+
+          <div class="top-icons" aria-label="辅助入口">
+            <button id="bgmToggleBtn" class="circle bgm-toggle is-muted" type="button" aria-label="播放背景音乐" aria-pressed="false" title="播放背景音乐">🔔</button>
+            <button id="helpBtn" class="circle" type="button" aria-label="帮助">?</button>
+          </div>
+
+          <aside class="sidebar glass" aria-label="主导航">
+            <button id="newConversationBtn" class="new-chat" type="button">＋ 新对话</button>
+            <nav class="nav">
+              <button id="historyToggleBtn" class="nav-item" type="button"><span class="nav-icon">◷</span>历史对话</button>
+              <button class="nav-item control-entry" type="button" data-open-control="runtime"><span class="nav-icon">♙</span>管家</button>
+              <button class="nav-item control-entry" type="button" data-open-control="skill"><span class="nav-icon">✤</span>Skill</button>
+              <button class="nav-item control-entry" type="button" data-open-control="memory"><span class="nav-icon">⌄</span>记忆</button>
+              <button id="fusionNavBtn" class="nav-item" type="button"><span class="nav-icon">◇</span>洞悉</button>
+              <button id="renameConversationBtn" class="nav-item" type="button"><span class="nav-icon">✎</span>改名</button>
+              <button id="identityBtn" class="nav-item" type="button"><span class="nav-icon">▧</span>恢复码</button>
+            </nav>
+            <div class="mascot-area" aria-hidden="true">
+              <div class="mascot-card"></div>
+              <div class="mascot-bubble">今天也要加油哦～</div>
+              <div class="mascot-sparkles"><span>✦</span><span>✦</span><span>✦</span><span>•</span></div>
+              <div class="bear-pop"></div>
+            </div>
+          </aside>
+
+          <article class="chat">
+            <span id="conversationTitle" class="sr-only">管家对话</span>
+            <section class="hero">
+              <h1>下午好，我是默认管家 <span>♥</span></h1>
+              <p>有什么可以帮你安排的吗？</p>
+            </section>
+
+            <div class="quick">
+              <button type="button" class="chip quick-chip" data-prompt="帮我规划今晚去一家安静餐厅吃饭，并估算出行时间。">🍽️ 餐饮推荐</button>
+              <button type="button" class="chip quick-chip" data-prompt="我想找一个放松的娱乐场所，按我的偏好给我安排。">🎟️ 娱乐放松</button>
+              <button type="button" class="chip quick-chip" data-prompt="根据我现在的位置，帮我规划到目的的最优路线。">✈️ 出行规划</button>
+              <button type="button" class="chip quick-chip" data-prompt="把明天的日程整理成一份清晰计划，帮我排出优先级。">🗓️ 日程安排</button>
+            </div>
+
+            <section class="visual">
+              <div id="conversationHistory" class="history-panel" hidden></div>
+              <div id="messages" class="messages"></div>
+              <div class="orb-wrap" aria-hidden="true">
+                <div>
+                  <div class="orb">✦</div>
+                  <div class="orb-title">主聊天视觉区域</div>
+                  <div class="orb-subtitle">保留大面积呼吸感，用于 Markdown、流式回复和卡片结果</div>
+                </div>
+              </div>
+            </section>
+
+            <form id="chatForm" class="composer">
+              <button class="plus" type="button" aria-label="添加">＋</button>
+              <input id="messageInput" autocomplete="off" placeholder="和管家聊点什么吧..." />
+              <button class="send send-button" type="submit" aria-label="发送"><span>➤</span></button>
+              <div class="tools">
+                <label class="model-picker" title="选择本次任务的主模型；聊天、规划与工具决策共同使用">
+                  <span class="model-picker-prefix" aria-hidden="true">主模型</span>
+                  <span class="sr-only">任务主模型</span>
+                  <select id="modelSelect" aria-label="任务主模型" disabled>
+                    <option value="">模型加载中</option>
+                  </select>
+                </label>
+                <label class="model-picker gui-model-picker" title="选择 MobileGym GUI 执行模型">
+                  <span class="model-picker-prefix" aria-hidden="true">GUI</span>
+                  <span class="sr-only">GUI 执行模型</span>
+                  <select id="guiModelSelect" aria-label="GUI 执行模型" disabled>
+                    <option value="">GUI 模型加载中</option>
+                  </select>
+                </label>
+                <button id="guiTaskBtn" class="gui-task-button" type="button" aria-label="使用所选 GUI 模型执行输入内容" title="使用 MobileGym 执行">执行 GUI</button>
+              </div>
+            </form>
+          </article>
+
+          <section class="note butlers runtime-panel">
+            <div class="control-card activate-card">
+              <div class="panel-head compact">
+                <span>管家 <span>♥</span></span>
+                <span class="panel-actions"><button class="text-action" type="button" data-open-control="runtime">✎ 编辑</button><button class="text-action drawer-close" type="button" data-close-control>×</button></span>
+              </div>
+              <div id="personaChoices" class="butler-cards persona-choices">
+                <span class="persona-choice-wrap is-create">
+                  <button class="persona-choice" type="button" data-index="5">
+                    <span class="persona-card-plus">＋</span>
+                    <span class="persona-card-title">创建管家</span>
+                  </button>
+                </span>
+                <span class="persona-choice-wrap">
+                  <button class="persona-choice" type="button" data-index="1">
+                    <img class="persona-card-img" src="./assets/butler-default.png" alt="默认管家" />
+                    <span class="persona-card-title">默认管家</span>
+                    <span class="persona-card-desc">全天候私人管家</span>
+                  </button>
+                </span>
+              </div>
+              <div class="butler-meta">
+                <span class="avatar"><img src="./assets/butler-default.png" alt="" /></span>
+                <strong>默认管家</strong>
+                <span class="ellipsis">想把每一个平凡的日子，变得闪闪发光 ✨</span>
+                <button id="activeProfileEditBtn" class="mini-btn profile-action" type="button" hidden>编辑人设</button>
+                <button id="activeProfileDeleteBtn" class="mini-btn profile-action" type="button" hidden>删除</button>
+              </div>
+
+              <div class="runtime-hidden-controls">
+                <button class="tool-button expand-button" type="button" data-expand-title="XHAUS 运行日志" data-expand-source="#runtimeLog">放大</button>
+                <button id="activateBtn" class="tool-button small-button" type="button">激活</button>
+                <button id="stopXhausBtn" class="tool-button small-button subtle" type="button">停止</button>
+                <strong id="runtimePid">PID --</strong>
+                <div class="prompt-pill" id="xhausPrompt">等待 XHAUS 输出下一步</div>
+                <div id="wsHistory" class="ws-history" hidden></div>
+                <input id="wizardInput" />
+                <button id="sendWizardBtn" type="button">发送</button>
+                <button id="sendEmptyBtn" type="button">回车/默认</button>
+                <pre id="runtimeLog" class="runtime-log">等待运行日志...</pre>
+              </div>
+            </div>
+          </section>
+
+          <section class="lower-control-row">
+            <div class="note skills control-card skill-card">
+              <div class="panel-head compact">
+                <span>Skill <span>♥</span></span>
+                <span class="panel-actions">
+                  <button class="mini-btn" type="button" data-open-control="skill">＋ 添加 Skill</button>
+                  <button class="text-action drawer-close" type="button" data-close-control>×</button>
+                </span>
+              </div>
+              <input id="skillName" class="doc-title" placeholder="Skill 名称，例如 travel-helper" />
+              <textarea id="skillContent" class="memory-textarea compact-textarea" placeholder="输入skill内容"></textarea>
+              <label class="force-toggle"><input id="forceSkill" type="checkbox" /><span>覆盖</span></label>
+              <button id="installSkillBtn" class="small-button wide-action" type="button">+ 添加 Skill</button>
+              <button class="tool-button expand-button" type="button" data-expand-title="能力装载输出" data-expand-source="#skillResult">放大</button>
+              <div id="skillList" class="skill-list doc-list"></div>
+              <p id="skillResult" class="result-line">等待粘贴或编辑 Skill。</p>
+            </div>
+
+            <div class="note memory control-card memory-card">
+              <div class="panel-head compact">
+                <span>记忆 <span>♥</span></span>
+                <span class="panel-actions">
+                  <button class="mini-btn" type="button" data-open-control="memory">＋ 添加记忆</button>
+                  <button class="text-action drawer-close" type="button" data-close-control>×</button>
+                </span>
+              </div>
+              <input id="cogTitle" class="doc-title" placeholder="文档标题" value="我的偏好与节奏" />
+              <textarea id="cogContent" rows="5" placeholder="例如：我喜欢简洁的日程安排，午后适合处理创造性工作。"></textarea>
+              <button id="saveCogBtn" class="small-button wide-action" type="button">保存记忆</button>
+              <button class="tool-button expand-button" type="button" data-expand-title="自我认知与 Satellite" data-expand-source="#memoryExpandSource">放大</button>
+              <div class="tabs"><button class="tab active" type="button" data-memory-tab="mine" aria-selected="true">我的记忆</button><button class="tab" type="button" data-memory-tab="satellite" aria-selected="false">Satellite 总结</button></div>
+              <div id="memoryExpandSource" class="memory-expand-source">
+                <section id="satelliteReportPanel" class="satellite-report-panel" aria-live="polite" hidden>
+                  <p id="satelliteReportMessage" class="satellite-report-message" hidden>尚未生成观测建议。</p>
+                  <div id="satelliteChanges" class="satellite-changes"></div>
+                  <div id="satelliteDecisionActions" class="satellite-decision-actions" hidden>
+                    <button id="acceptSatelliteProposalBtn" class="satellite-decision-btn is-accept" type="button">同意修改</button>
+                    <button id="rejectSatelliteProposalBtn" class="satellite-decision-btn is-reject" type="button">不同意修改</button>
+                  </div>
+                  <header class="satellite-report-head">
+                    <button id="startSatelliteObservationBtn" class="satellite-observe-btn" type="button">启动 Satellite 观测</button>
+                    <button id="openSatelliteReportBtn" class="satellite-open-report-btn" type="button">打开 Satellite 报告</button>
+                  </header>
+                </section>
+                <div id="cogList" class="memory-list doc-list"></div>
+              </div>
+            </div>
+
+            <div class="note satellite-card satellite">
+              <p class="eyebrow">SATELLITE</p>
+              <h3>Satellite 总结报告</h3>
+              <p id="satelliteStatus">等待状态...</p>
+              <button id="runSatelliteBtn" class="mini-btn" type="button">查看总结报告</button>
+            </div>
+          </section>
+        </section>
+      </div>
+    </main>
+
+    <div id="controlBackdrop" class="control-backdrop" hidden data-close-control></div>
+
+    <div id="detailOverlay" class="detail-overlay" hidden>
+      <div class="detail-backdrop" data-close-detail></div>
+      <section class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+        <header class="detail-head">
+          <div>
+            <p class="eyebrow">EXPANDED VIEW</p>
+            <h2 id="detailTitle">详情</h2>
+          </div>
+          <button id="closeDetailBtn" class="small-button subtle" type="button">关闭</button>
+        </header>
+        <pre id="detailContent" class="detail-content"></pre>
+      </section>
+    </div>
+
+    <div id="satelliteReportOverlay" class="detail-overlay satellite-report-overlay" hidden>
+      <div class="detail-backdrop" data-close-satellite-report></div>
+      <section class="detail-modal satellite-report-modal" role="dialog" aria-modal="true" aria-labelledby="satelliteReportOverlayTitle">
+        <header class="detail-head satellite-report-overlay-head">
+          <div>
+            <p class="eyebrow">SATELLITE 观测报告</p>
+            <h2 id="satelliteReportOverlayTitle">Satellite 总结报告</h2>
+          </div>
+          <div class="satellite-report-overlay-actions">
+            <button id="startSatelliteObserveOverlayBtn" class="satellite-observe-btn" type="button">启动 Satellite 观测</button>
+            <button id="closeSatelliteReportBtn" class="small-button subtle" type="button">关闭</button>
+          </div>
+        </header>
+        <div class="satellite-report-overlay-body">
+          <p id="satelliteReportOverlayMessage" class="satellite-report-message">尚未生成观测建议。</p>
+          <div id="satelliteReportOverlayChanges" class="satellite-changes"></div>
+          <div id="satelliteReportOverlayActions" class="satellite-decision-actions" hidden>
+            <button id="acceptSatelliteOverlayBtn" class="satellite-decision-btn is-accept" type="button">同意修改</button>
+            <button id="rejectSatelliteOverlayBtn" class="satellite-decision-btn is-reject" type="button">不同意修改</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="editorOverlay" class="detail-overlay" hidden>
+      <div class="detail-backdrop" data-close-editor></div>
+      <section class="detail-modal editor-modal" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+        <header class="detail-head">
+          <div>
+            <p class="eyebrow" id="editorKind">EDITOR</p>
+            <h2 id="editorTitle">编辑</h2>
+          </div>
+          <div class="editor-actions">
+            <button id="deleteEditorBtn" class="small-button danger" type="button">删除</button>
+            <button id="saveEditorBtn" class="small-button" type="button">保存</button>
+            <button id="closeEditorBtn" class="small-button subtle" type="button">关闭</button>
+          </div>
+        </header>
+        <section id="profileAvatarPanel" class="profile-avatar-panel" hidden>
+          <input id="profileAvatarInput" type="file" accept="image/*" hidden />
+          <div class="profile-avatar-toolbar">
+            <div>
+              <strong>管家头像</strong>
+              <span>上传照片或从图库选择，拖动圆形区域裁剪头像。</span>
+            </div>
+            <div class="profile-avatar-actions">
+              <button id="uploadAvatarBtn" class="small-button subtle" type="button">上传照片</button>
+              <button id="clearAvatarBtn" class="small-button subtle" type="button">恢复默认</button>
+            </div>
+          </div>
+          <div class="profile-avatar-workbench">
+            <div class="avatar-crop-shell">
+              <canvas id="avatarCropCanvas" width="220" height="220" aria-label="头像裁剪预览"></canvas>
+              <span class="avatar-crop-ring" aria-hidden="true"></span>
+            </div>
+            <div class="avatar-crop-controls">
+              <label class="avatar-zoom-label" for="avatarZoomInput">缩放</label>
+              <input id="avatarZoomInput" type="range" min="1" max="3" step="0.01" value="1" />
+              <div id="avatarGallery" class="avatar-gallery"></div>
+            </div>
+          </div>
+          <div class="profile-copy-grid">
+            <label>
+              <span>卡片简介</span>
+              <input id="profileTaglineInput" type="text" maxlength="90" placeholder="例如：这是你亲手定制的管家，会按你的偏好陪你处理日常。" />
+            </label>
+            <label>
+              <span>回复前提示语</span>
+              <input id="profilePendingTextInput" type="text" maxlength="36" placeholder="例如：正在认真准备中……" />
+            </label>
+          </div>
+        </section>
+        <textarea id="editorContent" class="editor-textarea" spellcheck="false"></textarea>
+      </section>
+    </div>
+
+    <audio id="bgmAudio" preload="auto" loop playsinline>
+      <source src="./assets/bgm/yorushika-kaitei-tsukiakari.mp3" type="audio/mpeg" />
+      <source src="./assets/bgm/yorushika-kaitei-tsukiakari.m4a" type="audio/mp4" />
+    </audio>
+    <div id="toast" class="toast"></div>
+    <script>
+      (() => {
+        const stage = document.getElementById("startStage");
+        if (!stage) return;
+        const DESIGN_W = 1672;
+        const DESIGN_H = 941;
+        const resize = () => {
+          const scale = Math.max(window.innerWidth / DESIGN_W, window.innerHeight / DESIGN_H);
+          stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        };
+        window.addEventListener("resize", resize, { passive: true });
+        resize();
+      })();
+    </script>
+    <script src="./app.js?v=20260714-ui-repair-v6"></script>
+  </body>
+</html>

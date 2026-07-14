@@ -1,0 +1,41 @@
+name: Sand_box CI
+
+on:
+  push:
+    paths:
+      - 'dynamic-sandbox/**'
+      - 'skills/**'
+      - 'scripts/**'
+      - 'demo/**'
+      - '.github/workflows/sandbox-ci.yml'
+  pull_request:
+    paths:
+      - 'dynamic-sandbox/**'
+      - 'skills/**'
+      - 'scripts/**'
+      - 'demo/**'
+  workflow_dispatch:
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Python deps
+        run: pip install -r dynamic-sandbox/requirements.txt
+
+      - name: CI (mock tests + isolated sandbox + acceptance)
+        env:
+          CI: 'true'
+        run: bash scripts/ci.sh --isolated

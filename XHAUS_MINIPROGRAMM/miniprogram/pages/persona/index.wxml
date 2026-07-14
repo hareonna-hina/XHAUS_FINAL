@@ -1,0 +1,73 @@
+<view class="page xhaus-subpage persona-page">
+  <view class="nav-space" style="height: {{safeTop}}px;"></view>
+
+  <view class="sub-header">
+    <view class="circle-button" bindtap="goBack">‹</view>
+    <text class="sub-title">管家</text>
+    <view class="icon-button" bindtap="createProfile">✎</view>
+  </view>
+
+  <view class="section-heading">当前使用 ✨</view>
+  <view class="current-butler" wx:if="{{featured}}">
+    <image class="current-avatar" src="{{featured.image}}" mode="aspectFill"></image>
+    <view class="current-info">
+      <view class="current-name-row">
+        <text class="current-name">{{featured.label}}</text>
+        <text class="current-badge">当前使用</text>
+      </view>
+      <text class="current-desc">{{featured.description}}</text>
+      <view class="tag-row">
+        <text class="tag">◷ 24小时在线</text>
+        <text class="tag">❤ 贴心陪伴</text>
+      </view>
+    </view>
+    <image class="current-art" src="{{featured.heroImage}}" mode="aspectFill"></image>
+  </view>
+
+  <view class="section-heading">更多管家 ✨</view>
+  <view wx:if="{{loading}}" class="x-card muted">正在读取管家列表...</view>
+  <view wx:elif="{{!otherChoices.length}}" class="x-card muted">暂无更多可选管家。</view>
+  <view wx:else class="butler-list">
+    <view wx:for="{{otherChoices}}" wx:key="index" class="butler-card">
+      <image class="butler-avatar" src="{{item.image}}" mode="aspectFill"></image>
+      <view class="butler-main" data-index="{{item.index}}" bindtap="selectPersona">
+        <view class="name-line">
+          <text class="butler-name">{{item.label}}</text>
+          <text wx:if="{{item.tag}}" class="small-badge">{{item.tag}}</text>
+        </view>
+        <text class="butler-desc">{{item.description}}</text>
+        <text class="butler-skill">☆ {{item.skillText}}</text>
+      </view>
+      <view class="butler-actions">
+        <view class="switch-button" data-index="{{item.index}}" bindtap="selectPersona">
+          {{item.isCreate ? '创建' : '切换'}}
+        </view>
+        <view
+          wx:if="{{item.canDelete}}"
+          class="mini-delete"
+          data-id="{{item.profileId}}"
+          data-label="{{item.label}}"
+          catchtap="deletePersona"
+        >删除</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="create-butler-card" bindtap="createProfile">
+    <view class="create-plus">＋</view>
+    <view class="butler-main">
+      <text class="butler-name">自定义角色</text>
+      <text class="butler-desc">创建属于你的专属管家，打造独一无二的陪伴体验。</text>
+    </view>
+    <view class="switch-button">创建</view>
+  </view>
+
+  <view class="footer-note">
+    <view class="gift-icon">♢</view>
+    <view>
+      <text class="note-title">更多角色，更多陪伴</text>
+      <text class="note-text">未来会有更多特色管家加入，敬请期待～</text>
+    </view>
+    <image class="note-bear" src="../../images/xhaus/dog5.jpg" mode="aspectFill"></image>
+  </view>
+</view>

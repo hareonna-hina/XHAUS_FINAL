@@ -1,0 +1,342 @@
+{
+  "name": "paper-digest-workflow",
+  "display_name": "Paper Digest Workflow",
+  "version": "0.1.0",
+  "problem": "Create a structured digest for an academic paper with method, findings, limitations, and citation notes.",
+  "rationale": "Repeated paper-summary tasks share a stable read -> extract sections -> summarize -> format workflow with verifiable output fields.",
+  "evidence_ids": [
+    "interaction_paper_digest_001",
+    "interaction_paper_digest_002",
+    "interaction_paper_digest_003"
+  ],
+  "triggers": [
+    {
+      "phrase": "create a structured digest for this academic paper",
+      "intent": "Summarize a paper into a fixed digest structure.",
+      "positive_examples": [
+        {
+          "text": "Create a structured digest for this academic paper.",
+          "rationale": "The request names the paper digest workflow directly."
+        }
+      ],
+      "boundary_examples": [
+        {
+          "text": "Create a digest for this paper but focus on method and limitations.",
+          "rationale": "Still valid because the requested output is a structured paper digest."
+        }
+      ]
+    }
+  ],
+  "anti_triggers": [
+    {
+      "phrase": "general literature search",
+      "reason": "This SkillSpec summarizes a provided paper; it does not search for papers.",
+      "negative_examples": [
+        {
+          "text": "Find me the latest papers about diffusion models.",
+          "rationale": "The request is discovery, not digesting a provided paper."
+        }
+      ]
+    },
+    {
+      "phrase": "peer review or acceptance decision",
+      "reason": "The workflow extracts and summarizes; it does not judge publication acceptance.",
+      "negative_examples": [
+        {
+          "text": "Should this paper be accepted at NeurIPS?",
+          "rationale": "This asks for a review decision outside the digest contract."
+        }
+      ]
+    }
+  ],
+  "inputs": {
+    "fields": {
+      "request": {
+        "type": "string",
+        "required": true,
+        "default": null,
+        "validation_rules": {
+          "min_length": 3
+        },
+        "examples": [
+          "Create a structured digest for this paper."
+        ],
+        "description": "The user's digest request."
+      },
+      "document": {
+        "type": "string_or_path",
+        "required": true,
+        "default": null,
+        "validation_rules": {
+          "min_length": 10
+        },
+        "examples": [
+          "paper.pdf",
+          "full paper text"
+        ],
+        "description": "The source paper as text or a readable local path."
+      },
+      "focus_sections": {
+        "type": "list[string]",
+        "required": false,
+        "default": [
+          "method",
+          "findings",
+          "limitations"
+        ],
+        "validation_rules": {
+          "allowed_values": [
+            "abstract",
+            "method",
+            "findings",
+            "limitations",
+            "experiments"
+          ]
+        },
+        "examples": [
+          [
+            "method",
+            "limitations"
+          ]
+        ],
+        "description": "Optional paper sections to emphasize."
+      }
+    },
+    "examples": [
+      {
+        "request": "Create a structured digest for this paper.",
+        "document": "paper.pdf",
+        "focus_sections": [
+          "method",
+          "findings",
+          "limitations"
+        ]
+      }
+    ]
+  },
+  "outputs": {
+    "output_type": "structured_object",
+    "required_fields": [
+      "bibliographic_summary",
+      "method",
+      "findings",
+      "limitations"
+    ],
+    "optional_fields": [
+      "datasets",
+      "metrics",
+      "open_questions",
+      "quotes"
+    ],
+    "error_schema": {
+      "error_type": "string",
+      "message": "string",
+      "recoverable": "boolean"
+    },
+    "examples": [
+      {
+        "bibliographic_summary": "Title, authors, venue, year if available.",
+        "method": "The paper proposes a contrastive representation method.",
+        "findings": [
+          "Improves robustness on cross-dataset tests."
+        ],
+        "limitations": [
+          "Requires access to high-quality labels."
+        ]
+      }
+    ]
+  },
+  "workflow": [
+    {
+      "step_id": "validate_document",
+      "action": "Validate that a document or document text was supplied.",
+      "input": {
+        "document": "$inputs.document"
+      },
+      "output": {
+        "document_source": "string_or_path"
+      },
+      "tool": null,
+      "failure_policy": "Return structured validation error.",
+      "optional": false,
+      "condition": null,
+      "retry_policy": {
+        "max_attempts": 1,
+        "backoff_seconds": 0.0
+      },
+      "fallback": null
+    },
+    {
+      "step_id": "read_document",
+      "action": "Read the provided document if it is a path.",
+      "input": {
+        "document_source": "$steps.validate_document.output"
+      },
+      "output": {
+        "paper_text": "string"
+      },
+      "tool": "read_file",
+      "failure_policy": "Return structured error if the document cannot be read.",
+      "optional": false,
+      "condition": "Only when document is a path.",
+      "retry_policy": {
+        "max_attempts": 2,
+        "backoff_seconds": 0.5
+      },
+      "fallback": "Ask user to provide text directly."
+    },
+    {
+      "step_id": "extract_sections",
+      "action": "Extract abstract, method, findings, experiments, and limitations when present.",
+      "input": {
+        "paper_text": "$steps.read_document.output"
+      },
+      "output": {
+        "sections": "object"
+      },
+      "tool": null,
+      "failure_policy": "Continue with available sections and list missing sections as warnings.",
+      "optional": false,
+      "condition": null,
+      "retry_policy": {
+        "max_attempts": 1,
+        "backoff_seconds": 0.0
+      },
+      "fallback": "Produce digest from whole text with missing-section warnings."
+    },
+    {
+      "step_id": "summarize_sections",
+      "action": "Summarize each required section into the declared output fields.",
+      "input": {
+        "sections": "$steps.extract_sections.output",
+        "focus_sections": "$inputs.focus_sections"
+      },
+      "output": {
+        "digest_fields": "object"
+      },
+      "tool": null,
+      "failure_policy": "Return structured error if no method or findings can be extracted.",
+      "optional": false,
+      "condition": null,
+      "retry_policy": {
+        "max_attempts": 1,
+        "backoff_seconds": 0.0
+      },
+      "fallback": null
+    },
+    {
+      "step_id": "format_digest",
+      "action": "Format the digest into the structured output contract.",
+      "input": {
+        "digest_fields": "$steps.summarize_sections.output"
+      },
+      "output": {
+        "structured_digest": "object"
+      },
+      "tool": null,
+      "failure_policy": "Return structured formatting error.",
+      "optional": false,
+      "condition": null,
+      "retry_policy": {
+        "max_attempts": 1,
+        "backoff_seconds": 0.0
+      },
+      "fallback": null
+    }
+  ],
+  "tools_required": [
+    {
+      "name": "read_file",
+      "purpose": "Read the supplied paper when it is provided as a local path.",
+      "permission": "file_read",
+      "optional": false
+    }
+  ],
+  "permissions": [
+    {
+      "name": "file_read",
+      "required": true,
+      "reason": "Required to read the provided paper path when the user supplies a file.",
+      "scope": "Only the user-provided document path.",
+      "risk_level": "low",
+      "evidence_ids": [
+        "interaction_paper_digest_001"
+      ]
+    }
+  ],
+  "dependencies": [],
+  "failure_handling": [
+    "Return structured error when document is missing or unreadable.",
+    "When optional sections are missing, continue and report warnings.",
+    "Do not search the web or cite papers not present in the input."
+  ],
+  "eval_cases": [
+    {
+      "case_id": "eval_paper_digest_contract",
+      "description": "Given a paper text, output the required digest fields.",
+      "input": {
+        "request": "Create a structured digest for this paper.",
+        "document": "Title: Demo Paper\nAbstract: ...\nMethod: ...\nLimitations: ..."
+      },
+      "expected_output": {
+        "bibliographic_summary": "present",
+        "method": "present",
+        "findings": "present",
+        "limitations": "present"
+      },
+      "expected_behavior": [
+        "Includes all required digest fields.",
+        "Does not invent citations beyond the provided paper.",
+        "Reports missing sections as warnings."
+      ],
+      "evidence_ids": [
+        "interaction_paper_digest_001"
+      ]
+    }
+  ],
+  "success_criteria": {
+    "required_outputs": [
+      "bibliographic_summary",
+      "method",
+      "findings",
+      "limitations"
+    ],
+    "required_checks": [
+      "All required digest fields are present.",
+      "Missing document returns structured error.",
+      "No external paper claims are introduced."
+    ],
+    "forbidden_actions": [
+      "Do not perform network search.",
+      "Do not fabricate bibliographic metadata."
+    ],
+    "tool_success_required": true,
+    "structured_error_required": true,
+    "judge_notes": "LLM Judge may assess summary faithfulness as an additional check."
+  },
+  "rollback_policy": {
+    "triggers": [
+      "Evaluation misses required digest fields.",
+      "Shadow run fabricates citations.",
+      "User repeatedly edits output structure."
+    ],
+    "rollback_to_version": "previous",
+    "preserve_evidence": true,
+    "manual_review_required": true,
+    "notes": "Keep candidate evidence but disable generated Skill until repaired."
+  },
+  "existing_skill_relationship": {
+    "relationship": "new",
+    "base_skill": null,
+    "base_version": null,
+    "upgrade_reason": "",
+    "backward_compatibility": "",
+    "migration_notes": "",
+    "matched_skills": [],
+    "overlap_score": 0.0
+  },
+  "metadata": {
+    "source": "example",
+    "stage": 7
+  }
+}

@@ -1,0 +1,3 @@
+pydantic>=2,<3
+PyYAML>=6
+tomli>=2; python_version < "3.11"

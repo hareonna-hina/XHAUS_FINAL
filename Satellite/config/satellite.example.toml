@@ -1,0 +1,39 @@
+# Satellite example configuration — safe to copy and edit.
+# Do not put API keys, tokens, or passwords in this file.
+
+[paths]
+openclaw_workspace = "~/.openclaw/workspace"
+# satellite_skill_dir is auto-discovered when omitted.
+state_dir = "${paths.openclaw_workspace}/.satellite"
+database_path = "${paths.state_dir}/data/satellite_memory.db"
+reports_dir = "${paths.state_dir}/reports"
+package_reports_dir = "${paths.satellite_skill_dir}/reports"
+registry_dir = "${paths.state_dir}/registry"
+result_file = "${paths.state_dir}/runs/latest/result.json"
+
+[history]
+default_days = 14
+write_markdown_summary = true
+
+[skill_generation]
+dry_run_by_default = true
+auto_install = false
+require_user_approval = true
+llm_implementation_enabled = true
+require_llm_implementation = true
+llm_timeout_seconds = 180
+llm_max_attempts = 2
+max_historical_cases = 5
+
+[cognition]
+auto_apply = false
+require_user_approval = true
+backup_before_apply = true
+
+[reporting]
+mirror_to_package_reports = true
+
+[privacy]
+redact_secrets = true
+store_raw_messages = false
+allow_network_export = false

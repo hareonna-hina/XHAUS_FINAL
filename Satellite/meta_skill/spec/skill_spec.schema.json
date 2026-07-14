@@ -1,0 +1,760 @@
+{
+  "$defs": {
+    "AntiTriggerSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "phrase": {
+          "minLength": 3,
+          "title": "Phrase",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 3,
+          "title": "Reason",
+          "type": "string"
+        },
+        "negative_examples": {
+          "items": {
+            "$ref": "#/$defs/TriggerExample"
+          },
+          "minItems": 1,
+          "title": "Negative Examples",
+          "type": "array"
+        }
+      },
+      "required": [
+        "phrase",
+        "reason"
+      ],
+      "title": "AntiTriggerSpec",
+      "type": "object"
+    },
+    "DependencySpec": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 2,
+          "title": "Name",
+          "type": "string"
+        },
+        "version_constraint": {
+          "default": "",
+          "title": "Version Constraint",
+          "type": "string"
+        },
+        "optional": {
+          "default": false,
+          "title": "Optional",
+          "type": "boolean"
+        },
+        "reason": {
+          "minLength": 3,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "reason"
+      ],
+      "title": "DependencySpec",
+      "type": "object"
+    },
+    "EvalCase": {
+      "additionalProperties": false,
+      "properties": {
+        "case_id": {
+          "minLength": 2,
+          "title": "Case Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 3,
+          "title": "Description",
+          "type": "string"
+        },
+        "input": {
+          "additionalProperties": true,
+          "title": "Input",
+          "type": "object"
+        },
+        "expected_output": {
+          "additionalProperties": true,
+          "title": "Expected Output",
+          "type": "object"
+        },
+        "expected_behavior": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Expected Behavior",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "case_id",
+        "description"
+      ],
+      "title": "EvalCase",
+      "type": "object"
+    },
+    "ExistingSkillRelationship": {
+      "additionalProperties": false,
+      "properties": {
+        "relationship": {
+          "$ref": "#/$defs/RelationshipType",
+          "default": "new"
+        },
+        "base_skill": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Skill"
+        },
+        "base_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Version"
+        },
+        "upgrade_reason": {
+          "default": "",
+          "title": "Upgrade Reason",
+          "type": "string"
+        },
+        "backward_compatibility": {
+          "default": "",
+          "title": "Backward Compatibility",
+          "type": "string"
+        },
+        "migration_notes": {
+          "default": "",
+          "title": "Migration Notes",
+          "type": "string"
+        },
+        "matched_skills": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Matched Skills",
+          "type": "array"
+        },
+        "overlap_score": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Overlap Score",
+          "type": "number"
+        }
+      },
+      "title": "ExistingSkillRelationship",
+      "type": "object"
+    },
+    "FieldSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "minLength": 2,
+          "title": "Type",
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "default": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default"
+        },
+        "validation_rules": {
+          "additionalProperties": true,
+          "title": "Validation Rules",
+          "type": "object"
+        },
+        "examples": {
+          "items": {},
+          "minItems": 1,
+          "title": "Examples",
+          "type": "array"
+        },
+        "description": {
+          "minLength": 3,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "description"
+      ],
+      "title": "FieldSpec",
+      "type": "object"
+    },
+    "InputSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FieldSpec"
+          },
+          "minProperties": 1,
+          "title": "Fields",
+          "type": "object"
+        },
+        "examples": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "minItems": 1,
+          "title": "Examples",
+          "type": "array"
+        }
+      },
+      "title": "InputSpec",
+      "type": "object"
+    },
+    "OutputSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "output_type": {
+          "minLength": 3,
+          "title": "Output Type",
+          "type": "string"
+        },
+        "required_fields": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Required Fields",
+          "type": "array"
+        },
+        "optional_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Optional Fields",
+          "type": "array"
+        },
+        "error_schema": {
+          "additionalProperties": true,
+          "title": "Error Schema",
+          "type": "object"
+        },
+        "examples": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "minItems": 1,
+          "title": "Examples",
+          "type": "array"
+        }
+      },
+      "required": [
+        "output_type"
+      ],
+      "title": "OutputSpec",
+      "type": "object"
+    },
+    "PermissionName": {
+      "enum": [
+        "file_read",
+        "file_write",
+        "network",
+        "shell",
+        "email",
+        "calendar",
+        "phone",
+        "system",
+        "external_service"
+      ],
+      "title": "PermissionName",
+      "type": "string"
+    },
+    "PermissionSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/PermissionName"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "reason": {
+          "minLength": 3,
+          "title": "Reason",
+          "type": "string"
+        },
+        "scope": {
+          "minLength": 3,
+          "title": "Scope",
+          "type": "string"
+        },
+        "risk_level": {
+          "default": "low",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Risk Level",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "reason",
+        "scope"
+      ],
+      "title": "PermissionSpec",
+      "type": "object"
+    },
+    "RelationshipType": {
+      "enum": [
+        "new",
+        "extension",
+        "replacement",
+        "composition",
+        "merge"
+      ],
+      "title": "RelationshipType",
+      "type": "string"
+    },
+    "RetryPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": {
+          "default": 1,
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Max Attempts",
+          "type": "integer"
+        },
+        "backoff_seconds": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Backoff Seconds",
+          "type": "number"
+        }
+      },
+      "title": "RetryPolicy",
+      "type": "object"
+    },
+    "RollbackPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "triggers": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Triggers",
+          "type": "array"
+        },
+        "rollback_to_version": {
+          "default": "previous",
+          "title": "Rollback To Version",
+          "type": "string"
+        },
+        "preserve_evidence": {
+          "default": true,
+          "title": "Preserve Evidence",
+          "type": "boolean"
+        },
+        "manual_review_required": {
+          "default": true,
+          "title": "Manual Review Required",
+          "type": "boolean"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        }
+      },
+      "title": "RollbackPolicy",
+      "type": "object"
+    },
+    "SuccessCriteria": {
+      "additionalProperties": false,
+      "properties": {
+        "required_outputs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Outputs",
+          "type": "array"
+        },
+        "required_checks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Checks",
+          "type": "array"
+        },
+        "forbidden_actions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Forbidden Actions",
+          "type": "array"
+        },
+        "tool_success_required": {
+          "default": false,
+          "title": "Tool Success Required",
+          "type": "boolean"
+        },
+        "structured_error_required": {
+          "default": true,
+          "title": "Structured Error Required",
+          "type": "boolean"
+        },
+        "judge_notes": {
+          "default": "",
+          "title": "Judge Notes",
+          "type": "string"
+        }
+      },
+      "title": "SuccessCriteria",
+      "type": "object"
+    },
+    "ToolRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 2,
+          "title": "Name",
+          "type": "string"
+        },
+        "purpose": {
+          "minLength": 3,
+          "title": "Purpose",
+          "type": "string"
+        },
+        "permission": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PermissionName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "optional": {
+          "default": false,
+          "title": "Optional",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "purpose"
+      ],
+      "title": "ToolRequirement",
+      "type": "object"
+    },
+    "TriggerExample": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "minLength": 3,
+          "title": "Text",
+          "type": "string"
+        },
+        "rationale": {
+          "minLength": 3,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "rationale"
+      ],
+      "title": "TriggerExample",
+      "type": "object"
+    },
+    "TriggerSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "phrase": {
+          "minLength": 3,
+          "title": "Phrase",
+          "type": "string"
+        },
+        "intent": {
+          "minLength": 3,
+          "title": "Intent",
+          "type": "string"
+        },
+        "positive_examples": {
+          "items": {
+            "$ref": "#/$defs/TriggerExample"
+          },
+          "minItems": 1,
+          "title": "Positive Examples",
+          "type": "array"
+        },
+        "boundary_examples": {
+          "items": {
+            "$ref": "#/$defs/TriggerExample"
+          },
+          "minItems": 1,
+          "title": "Boundary Examples",
+          "type": "array"
+        }
+      },
+      "required": [
+        "phrase",
+        "intent"
+      ],
+      "title": "TriggerSpec",
+      "type": "object"
+    },
+    "WorkflowStep": {
+      "additionalProperties": false,
+      "properties": {
+        "step_id": {
+          "minLength": 2,
+          "title": "Step Id",
+          "type": "string"
+        },
+        "action": {
+          "minLength": 3,
+          "title": "Action",
+          "type": "string"
+        },
+        "input": {
+          "additionalProperties": true,
+          "title": "Input",
+          "type": "object"
+        },
+        "output": {
+          "additionalProperties": true,
+          "title": "Output",
+          "type": "object"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool"
+        },
+        "failure_policy": {
+          "minLength": 3,
+          "title": "Failure Policy",
+          "type": "string"
+        },
+        "optional": {
+          "default": false,
+          "title": "Optional",
+          "type": "boolean"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition"
+        },
+        "retry_policy": {
+          "$ref": "#/$defs/RetryPolicy"
+        },
+        "fallback": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fallback"
+        }
+      },
+      "required": [
+        "step_id",
+        "action",
+        "failure_policy"
+      ],
+      "title": "WorkflowStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "version": {
+      "default": "0.1.0",
+      "title": "Version",
+      "type": "string"
+    },
+    "problem": {
+      "title": "Problem",
+      "type": "string"
+    },
+    "rationale": {
+      "title": "Rationale",
+      "type": "string"
+    },
+    "evidence_ids": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Evidence Ids",
+      "type": "array"
+    },
+    "triggers": {
+      "items": {
+        "$ref": "#/$defs/TriggerSpec"
+      },
+      "minItems": 1,
+      "title": "Triggers",
+      "type": "array"
+    },
+    "anti_triggers": {
+      "items": {
+        "$ref": "#/$defs/AntiTriggerSpec"
+      },
+      "title": "Anti Triggers",
+      "type": "array"
+    },
+    "inputs": {
+      "$ref": "#/$defs/InputSpec"
+    },
+    "outputs": {
+      "$ref": "#/$defs/OutputSpec"
+    },
+    "workflow": {
+      "items": {
+        "$ref": "#/$defs/WorkflowStep"
+      },
+      "minItems": 1,
+      "title": "Workflow",
+      "type": "array"
+    },
+    "tools_required": {
+      "items": {
+        "$ref": "#/$defs/ToolRequirement"
+      },
+      "title": "Tools Required",
+      "type": "array"
+    },
+    "permissions": {
+      "items": {
+        "$ref": "#/$defs/PermissionSpec"
+      },
+      "title": "Permissions",
+      "type": "array"
+    },
+    "dependencies": {
+      "items": {
+        "$ref": "#/$defs/DependencySpec"
+      },
+      "title": "Dependencies",
+      "type": "array"
+    },
+    "failure_handling": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Failure Handling",
+      "type": "array"
+    },
+    "eval_cases": {
+      "items": {
+        "$ref": "#/$defs/EvalCase"
+      },
+      "minItems": 1,
+      "title": "Eval Cases",
+      "type": "array"
+    },
+    "success_criteria": {
+      "$ref": "#/$defs/SuccessCriteria"
+    },
+    "rollback_policy": {
+      "$ref": "#/$defs/RollbackPolicy"
+    },
+    "existing_skill_relationship": {
+      "$ref": "#/$defs/ExistingSkillRelationship"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    }
+  },
+  "required": [
+    "name",
+    "display_name",
+    "problem",
+    "rationale",
+    "inputs",
+    "outputs",
+    "success_criteria",
+    "rollback_policy"
+  ],
+  "title": "SkillSpec",
+  "type": "object"
+}

@@ -1,0 +1,27 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/persona/index",
+    "pages/customProfile/index",
+    "pages/customProfileEditor/index",
+    "pages/skill/index",
+    "pages/skillDetail/index",
+    "pages/memory/index",
+    "pages/me/index",
+    "pages/fusionCenter/index",
+    "pages/fusionDetail/index",
+    "pages/document/index",
+    "pages/history/index",
+    "pages/example/index"
+  ],
+  "window": {
+    "backgroundColor": "#fff7f5",
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#fff7f5",
+    "navigationBarTitleText": "OpenClaw XHAUS",
+    "navigationBarTextStyle": "black"
+  },
+  "sitemapLocation": "sitemap.json",
+  "style": "v2",
+  "lazyCodeLoading": "requiredComponents"
+}

@@ -1,0 +1,156 @@
+# Satellite default configuration
+# Copy to ~/.openclaw/workspace/.satellite/config.toml and customize.
+# Priority: CLI > ENV > this file > auto-discovery > built-in defaults.
+
+[paths]
+openclaw_workspace = "~/.openclaw/workspace"
+satellite_skill_dir = "${paths.openclaw_workspace}/skills/Satellite"
+create_skill_dir = "${paths.openclaw_workspace}/skills/create-skill"
+state_dir = "${paths.openclaw_workspace}/.satellite"
+database_path = "${paths.state_dir}/data/satellite_memory.db"
+history_markdown_dir = "${paths.state_dir}/history"
+long_term_memory_file = "${paths.openclaw_workspace}/MEMORY.md"
+daily_memory_dir = "${paths.openclaw_workspace}/memory"
+runs_dir = "${paths.state_dir}/runs"
+reports_dir = "${paths.state_dir}/reports"
+package_reports_dir = "${paths.satellite_skill_dir}/reports"
+backups_dir = "${paths.state_dir}/backups"
+logs_dir = "${paths.state_dir}/logs"
+cache_dir = "${paths.state_dir}/cache"
+temp_dir = "${paths.state_dir}/temp"
+skills_install_dir = "${paths.openclaw_workspace}/skills"
+registry_dir = "${paths.state_dir}/registry"
+result_file = "${paths.state_dir}/runs/latest/result.json"
+cognition_agents_file = "${paths.openclaw_workspace}/AGENTS.md"
+cognition_soul_file = "${paths.openclaw_workspace}/SOUL.md"
+cognition_identity_file = "${paths.openclaw_workspace}/IDENTITY.md"
+cognition_user_file = "${paths.openclaw_workspace}/USER.md"
+
+[history]
+provider = "auto"
+default_days = 14
+page_size = 200
+max_sessions = 200
+max_interactions = 10000
+include_tool_events = true
+store_raw_messages = false
+write_markdown_summary = true
+deduplicate = true
+timezone = "local"
+
+[database]
+journal_mode = "WAL"
+busy_timeout_ms = 5000
+foreign_keys = true
+auto_migrate = true
+backup_before_migration = true
+retention_days = 180
+fail_open = true
+
+[context]
+current_focus_window_days = 3
+stable_interest_min_frequency = 3
+stable_interest_min_confidence = 0.70
+habit_min_frequency = 3
+habit_min_confidence = 0.70
+project_merge_threshold = 0.82
+low_confidence_threshold = 0.50
+max_snapshot_items = 20
+
+[candidate]
+min_frequency = 3
+min_confidence = 0.70
+min_score = 0.65
+top_k = 3
+max_skills_per_run = 1
+existing_skill_overlap_threshold = 0.75
+high_risk_permission_penalty = 0.30
+allow_explicit_single_occurrence = true
+
+[create_skill]
+enabled = true
+path = "${paths.create_skill_dir}"
+execution_mode = "skill"
+timeout_seconds = 900
+max_repair_attempts = 2
+require_valid_spec = true
+require_tests = true
+keep_failed_workspace = true
+
+[skill_generation]
+enabled = true
+dry_run_by_default = true
+auto_select_candidate = true
+auto_generate_draft = true
+auto_install = false
+auto_activate = false
+require_user_approval = true
+allow_overwrite = false
+llm_implementation_enabled = true
+require_llm_implementation = true
+llm_timeout_seconds = 180
+llm_max_attempts = 2
+max_historical_cases = 5
+
+[evaluation]
+enabled = true
+minimum_score = 0.80
+max_repair_attempts = 1
+require_static_check = true
+require_trigger_tests = true
+require_unit_tests = true
+require_history_replay = true
+max_replay_cases = 5
+test_timeout_seconds = 120
+allow_unverified_install = false
+
+[shadow]
+minimum_success_rate = 1.0
+timeout_seconds = 10.0
+
+[publication]
+strategy = "atomic_copy"
+retain_backup = true
+
+[cognition]
+enabled = true
+min_confidence = 0.75
+min_evidence_count = 3
+generate_diff = true
+auto_apply = false
+require_user_approval = true
+backup_before_apply = true
+allow_identity_changes = true
+allow_soul_changes = true
+allow_agents_changes = true
+allow_user_changes = true
+
+[reporting]
+enabled = true
+generate_compact_report = true
+generate_full_report = true
+write_json = true
+write_markdown = true
+include_evidence_summary = true
+include_raw_evidence = false
+max_evidence_items = 10
+mirror_to_package_reports = true
+
+[privacy]
+redact_secrets = true
+store_raw_messages = false
+store_raw_tool_arguments = false
+hash_source_identifiers = true
+allow_network_export = false
+redact_email = true
+redact_phone = true
+redact_absolute_user_paths = true
+
+[runtime]
+log_level = "INFO"
+fail_open = true
+max_concurrency = 1
+run_timeout_seconds = 1800
+keep_successful_runs_days = 30
+keep_failed_runs_days = 90
+cleanup_on_start = true

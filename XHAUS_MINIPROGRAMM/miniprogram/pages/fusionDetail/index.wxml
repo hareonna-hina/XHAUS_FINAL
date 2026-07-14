@@ -1,0 +1,46 @@
+<view class="detail-page">
+  <view style="height: {{safeTop}}px;"></view>
+  <view class="detail-header">
+    <view class="header-btn" bindtap="goBack">‹</view>
+    <text class="detail-title">{{artifact ? artifact.title : 'App Fusion 计划'}}</text>
+    <view class="header-btn more" bindtap="openMenu">•••</view>
+  </view>
+
+  <view class="detail-tabs">
+    <view data-tab="overview" class="{{activeTab === 'overview' ? 'active' : ''}}" bindtap="switchTab">总览</view>
+    <view data-tab="schedule" class="{{activeTab === 'schedule' ? 'active' : ''}}" bindtap="switchTab">日程</view>
+    <view data-tab="list" class="{{activeTab === 'list' ? 'active' : ''}}" bindtap="switchTab">清单</view>
+    <view data-tab="notes" class="{{activeTab === 'notes' ? 'active' : ''}}" bindtap="switchTab">备注</view>
+  </view>
+
+  <scroll-view wx:if="{{artifact}}" class="detail-scroll" scroll-y="true" scroll-into-view="node-{{focus}}">
+    <view class="overview-card">
+      <view><text class="card-title">计划概览</text><text class="card-sub">{{artifact.source_message || '来自当前 XHAUS 对话'}}</text></view>
+      <text class="overview-status">{{artifact.statusLabel}}</text>
+      <view class="overview-meta"><text>共 {{artifact.nodes.length}} 个步骤</text><text>{{artifact.progress.percent}}% 已完成</text></view>
+    </view>
+
+    <view class="section-title">{{activeTab === 'schedule' ? '每日行程' : activeTab === 'list' ? '任务清单' : activeTab === 'notes' ? '计划备注' : '工作流步骤'}}</view>
+    <view class="workflow-card">
+      <view wx:for="{{visibleNodes}}" wx:key="id" id="node-{{item.id}}" class="workflow-row phase-{{item.phase}}">
+        <view class="workflow-head">
+          <view class="node-index">{{item.phase === 'completed' ? '✓' : item.index}}</view>
+          <view class="node-copy"><text>{{item.title}}</text><text>{{item.label}}</text></view>
+          <text class="node-status">{{item.phase === 'completed' ? '已完成' : item.phase === 'active' ? '进行中' : item.phase === 'issue' ? '需处理' : '待开始'}}</text>
+        </view>
+        <view wx:if="{{item.items.length}}" class="data-grid">
+          <view wx:for="{{item.items}}" wx:for-item="field" wx:key="label" class="data-chip"><text>{{field.label}}</text><text>{{field.value}}</text></view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{artifact.issues.length}}" class="issue-card">
+      <text class="issue-title">⚠ 发现的问题</text>
+      <text class="issue-text">{{artifact.issues[0].title}}需要进一步确认</text>
+      <view class="issue-actions"><view>自动调整</view><view>我来修改</view></view>
+    </view>
+    <view class="detail-safe"></view>
+  </scroll-view>
+
+  <view class="detail-action {{saving ? 'disabled' : ''}}" bindtap="confirmPlan">{{saving ? '保存中…' : artifact.status === 'completed' ? '计划已保存' : '确认并保存计划'}}</view>
+</view>

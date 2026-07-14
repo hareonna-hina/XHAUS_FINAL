@@ -1,0 +1,264 @@
+@import "../shared.wxss";
+
+.skill-page {
+  padding-bottom: 34rpx;
+}
+
+.header-spacer { width: 76rpx; height: 76rpx; }
+
+.skill-hero {
+  position: relative;
+  min-height: 250rpx;
+  overflow: hidden;
+  padding: 45rpx 40rpx 28rpx;
+  border: 2rpx solid #ffd5cf;
+  border-radius: 28rpx;
+  background: linear-gradient(112deg, #fff4f2 0%, #ffe5df 58%, #ffd7cc 100%);
+  box-shadow: 0 20rpx 46rpx rgba(255, 102, 100, 0.12);
+  box-sizing: border-box;
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 2;
+  width: 430rpx;
+}
+
+.hero-count {
+  color: #5a2116;
+  font-size: 38rpx;
+  font-weight: 900;
+}
+
+.hero-count text {
+  color: #ff6566;
+  font-size: 48rpx;
+}
+
+.hero-subtitle {
+  margin-top: 16rpx;
+  color: #8d6258;
+  font-size: 26rpx;
+}
+
+.guide-chip {
+  width: 260rpx;
+  min-height: 64rpx;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 28rpx;
+  padding: 0 24rpx;
+  border: 2rpx solid #f4d9d3;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.82);
+  color: #673025;
+  font-size: 25rpx;
+  font-weight: 900;
+  box-sizing: border-box;
+}
+
+.chip-icon {
+  color: #ffb02d;
+}
+
+.chip-arrow {
+  margin-left: auto;
+  font-size: 36rpx;
+}
+
+.hero-bear {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 47%;
+  height: 100%;
+}
+
+.ability-panel {
+  margin-top: 30rpx;
+  padding: 30rpx 26rpx;
+  border: 2rpx solid #f4d9d3;
+  border-radius: 34rpx;
+  background: rgba(255, 255, 255, 0.84);
+  box-shadow: 0 20rpx 54rpx rgba(112, 47, 35, 0.07);
+  box-sizing: border-box;
+}
+
+.panel-title,
+.panel-subtitle,
+.ability-title,
+.ability-desc,
+.more-title,
+.more-note,
+.install-title {
+  display: block;
+}
+
+.panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18rpx; }
+.manager-link { padding: 10rpx 20rpx; border: 2rpx solid #ffd4cf; border-radius: 999rpx; color: #ff6566; font-size: 22rpx; font-weight: 800; }
+
+.panel-title {
+  color: #5a2116;
+  font-size: 34rpx;
+  font-weight: 900;
+}
+
+.panel-subtitle,
+.more-note {
+  margin-top: 12rpx;
+  color: #8e655d;
+  font-size: 24rpx;
+}
+
+.ability-row {
+  min-height: 130rpx;
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  border: 2rpx solid #f3ded9;
+  border-radius: 20rpx;
+  background: rgba(255, 255, 255, 0.9);
+  box-sizing: border-box;
+}
+
+.ability-row.compact {
+  min-height: 114rpx;
+}
+
+.ability-icon {
+  width: 72rpx;
+  height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #ffe5df;
+  font-size: 34rpx;
+}
+
+.ability-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ability-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #5a2116;
+  font-size: 30rpx;
+  font-weight: 900;
+}
+
+.ability-desc {
+  margin-top: 8rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #8c6259;
+  font-size: 23rpx;
+}
+
+.more-title {
+  margin: 34rpx 10rpx 0;
+  color: #5a2116;
+  font-size: 29rpx;
+  font-weight: 900;
+}
+
+.more-note {
+  margin-left: 10rpx;
+}
+
+.soft-empty {
+  margin-top: 18rpx;
+  padding: 22rpx;
+  border-radius: 22rpx;
+  background: #fff7f4;
+  color: #9a756d;
+  font-size: 24rpx;
+}
+
+.custom-skill-list {
+  margin-top: 10rpx;
+}
+
+.custom-skill {
+  background: #fffaf8;
+}
+
+.remove-skill {
+  min-width: 88rpx;
+  min-height: 52rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+  background: #fff1ee;
+  color: #ff6566;
+  font-size: 22rpx;
+  font-weight: 900;
+}
+
+.install-card {
+  margin-top: 24rpx;
+  padding: 24rpx;
+  border: 2rpx solid #f4d9d3;
+  border-radius: 28rpx;
+  background: #fffaf8;
+  box-sizing: border-box;
+}
+
+.install-title {
+  color: #5a2116;
+  font-size: 28rpx;
+  font-weight: 900;
+}
+
+.overwrite-row {
+  min-height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18rpx 0;
+  padding: 0 18rpx;
+  border-radius: 20rpx;
+  background: #fff4f1;
+  color: #6d3a30;
+  font-size: 24rpx;
+  font-weight: 900;
+}
+
+.developing-note {
+  position: relative;
+  min-height: 72rpx;
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 26rpx;
+  overflow: hidden;
+  padding: 0 26rpx;
+  border: 2rpx solid #ffd7d1;
+  border-radius: 20rpx;
+  background: linear-gradient(100deg, #fff2ef, #ffe3dd);
+  color: #8b6259;
+  font-size: 23rpx;
+  box-sizing: border-box;
+}
+
+.developing-note image {
+  position: absolute;
+  right: 0;
+  bottom: -24rpx;
+  width: 142rpx;
+  height: 110rpx;
+  border-radius: 50%;
+}
+
+.note-light {
+  color: #f3a72c;
+}

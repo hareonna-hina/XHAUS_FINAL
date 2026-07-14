@@ -1,0 +1,127 @@
+1288:body.control-open .xhaus-chat-home .runtime-panel.is-open,
+1289:body.control-open .xhaus-chat-home .lower-control-row.is-open .skill-card,
+1290:body.control-open .xhaus-chat-home .lower-control-row.is-open .memory-card {
+1304:body.control-open .xhaus-chat-home .runtime-panel.is-open .activate-card,
+1305:body.control-open .xhaus-chat-home .lower-control-row.is-open .skill-card,
+1306:body.control-open .xhaus-chat-home .lower-control-row.is-open .memory-card {
+1310:body.control-open .xhaus-chat-home .runtime-panel.is-open .runtime-hidden-controls {
+1315:body.control-open .xhaus-chat-home .runtime-panel.is-open .runtime-log {
+1326:body.control-open .xhaus-chat-home .lower-control-row.is-open .skill-card > .doc-title,
+1327:body.control-open .xhaus-chat-home .lower-control-row.is-open .skill-card > textarea,
+1328:body.control-open .xhaus-chat-home .lower-control-row.is-open .skill-card > .force-toggle,
+1329:body.control-open .xhaus-chat-home .lower-control-row.is-open .skill-card > .wide-action,
+1330:body.control-open .xhaus-chat-home .lower-control-row.is-open .skill-card > .expand-button,
+1331:body.control-open .xhaus-chat-home .lower-control-row.is-open .skill-card > .result-line,
+1332:body.control-open .xhaus-chat-home .lower-control-row.is-open .memory-card > .doc-title,
+1333:body.control-open .xhaus-chat-home .lower-control-row.is-open .memory-card > textarea,
+1334:body.control-open .xhaus-chat-home .lower-control-row.is-open .memory-card > .expand-button,
+1335:body.control-open .xhaus-chat-home .drawer-close {
+1339:body.control-open .xhaus-chat-home .lower-control-row.is-open .skill-card > textarea,
+1340:body.control-open .xhaus-chat-home .lower-control-row.is-open .memory-card > textarea {
+1344:body.control-open .xhaus-chat-home .lower-control-row.is-open .skill-card > .doc-title,
+1345:body.control-open .xhaus-chat-home .lower-control-row.is-open .memory-card > .doc-title,
+1346:body.control-open .xhaus-chat-home .lower-control-row.is-open textarea,
+1347:body.control-open .xhaus-chat-home .runtime-panel.is-open input {
+1358:body.control-open .xhaus-chat-home .lower-control-row.is-open .skill-list,
+1359:body.control-open .xhaus-chat-home .lower-control-row.is-open .memory-list {
+1364:body.control-open .xhaus-chat-home .lower-control-row.is-open[data-active="skill"] .memory-card,
+1365:body.control-open .xhaus-chat-home .lower-control-row.is-open[data-active="memory"] .skill-card,
+1366:body.control-open .xhaus-chat-home .lower-control-row.is-open .satellite-card {
+1945:body.control-open #appShell.xhaus-chat-home {
+1963:body.control-open #appShell.xhaus-chat-home .sample-board {
+1967:body.control-open #appShell.xhaus-chat-home .sample-board::after {
+1978:body.control-open #controlBackdrop {
+1992:body.control-open #appShell.xhaus-chat-home .sample-board > .runtime-panel.is-open,
+1993:body.control-open #appShell.xhaus-chat-home .sample-board > .lower-control-row.is-open {
+2009:body.control-open #appShell.xhaus-chat-home .sample-board > .runtime-panel.is-open > .activate-card,
+2010:body.control-open #appShell.xhaus-chat-home .sample-board > .lower-control-row.is-open > .control-card {
+2031:body.control-open #appShell.xhaus-chat-home .sample-board > .runtime-panel.is-open {
+2036:body.control-open #appShell.xhaus-chat-home .sample-board > .runtime-panel.is-open > .activate-card {
+2043:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .panel-head,
+2044:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .panel-head {
+2051:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .drawer-close,
+2052:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .drawer-close {
+2064:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .panel-actions .mini-btn[data-open-control] {
+2068:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-choices {
+2079:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-choice-wrap,
+2080:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-choice {
+2085:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-choice {
+2090:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-card-img {
+2099:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-card-title {
+2103:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-card-desc {
+2108:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .butler-meta {
+2112:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .runtime-hidden-controls {
+2116:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .memory-card,
+2117:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="memory"] > .skill-card,
+2118:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open > .satellite-card {
+2122:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .skill-card,
+2123:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="memory"] > .memory-card {
+2128:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .skill-card {
+2132:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="memory"] > .memory-card {
+2136:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .doc-title,
+2137:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open textarea {
+2151:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open textarea {
+2156:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .force-toggle,
+2157:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .wide-action {
+2161:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .force-toggle {
+2170:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .force-toggle input {
+2176:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .wide-action {
+2187:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .expand-button {
+2191:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .doc-list {
+2197:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-item,
+2198:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .memory-list .managed-item {
+2207:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-icon,
+2208:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .memory-list .managed-icon {
+2212:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-switch,
+2213:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .memory-list .managed-switch {
+2217:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .item-actions,
+2218:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .memory-list .item-actions {
+2222:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-main {
+2226:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-title,
+2227:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-meta {
+2234:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-title {
+2238:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-meta {
+2299:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-choices {
+2305:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-choice-wrap,
+2306:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-choice {
+2311:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-choice {
+2320:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-card-img {
+2331:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-card-title {
+2345:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-card-desc {
+2361:body.control-open #appShell.xhaus-chat-home .runtime-panel.is-open .persona-card-plus {
+2365:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .skill-card {
+2370:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .skill-card > textarea {
+2374:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .skill-card > .result-line {
+2378:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .skill-card .doc-list {
+2382:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .skill-card .managed-item {
+2389:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .skill-card .managed-edit,
+2390:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .skill-card .managed-delete {
+2404:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .skill-card .managed-edit::before,
+2405:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open[data-active="skill"] > .skill-card .managed-delete::before {
+2409:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-edit,
+2410:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-delete {
+2425:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-edit::before {
+2430:body.control-open #appShell.xhaus-chat-home .lower-control-row.is-open .managed-delete::before {
+2545:/* Viewport layers live directly under body so the scaled sample board can never
+2547:body > #controlBackdrop,
+2548:body > .detail-overlay {
+2557:body > #controlBackdrop {
+2561:body > .detail-overlay {
+2565:body > .detail-overlay .detail-backdrop {
+2574:body > .detail-overlay .editor-modal {
+2581:body > .detail-overlay .editor-modal .detail-head {
+2585:body > .detail-overlay .editor-modal .editor-textarea {
+2592:body > .detail-overlay .editor-modal:not(.is-profile-editor) .profile-avatar-panel {
+2596:body > .detail-overlay .editor-modal.is-profile-editor .profile-avatar-panel {
+2604:body > .detail-overlay .editor-modal.is-profile-editor .avatar-crop-shell,
+2605:body > .detail-overlay .editor-modal.is-profile-editor #avatarCropCanvas {
+2610:body > .detail-overlay .editor-modal.is-profile-editor .avatar-crop-shell {
+2614:body > .detail-overlay .editor-modal.is-profile-editor .avatar-gallery-item {
+2620:body > .detail-overlay .editor-modal.is-profile-editor .profile-copy-grid input {
+2625:  body > .detail-overlay {
+2629:  body > .detail-overlay .editor-modal {
+2635:  body > .detail-overlay .editor-modal.is-profile-editor .profile-avatar-toolbar {
+2640:  body > .detail-overlay .editor-modal.is-profile-editor .profile-avatar-workbench {
+2645:  body > .detail-overlay .editor-modal.is-profile-editor .avatar-crop-shell,
+2646:  body > .detail-overlay .editor-modal.is-profile-editor #avatarCropCanvas {
+2651:  body > .detail-overlay .editor-modal.is-profile-editor .avatar-crop-shell {

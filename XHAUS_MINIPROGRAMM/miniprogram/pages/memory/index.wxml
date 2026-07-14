@@ -1,0 +1,90 @@
+<view class="xhaus-subpage memory-page">
+  <view style="height: {{safeTop}}px;"></view>
+
+  <view class="sub-header">
+    <view class="circle-button" bindtap="goBack">‹</view>
+    <view class="sub-title">记忆</view>
+    <view class="header-actions">
+      <view class="circle-button small notice-dot" bindtap="showSatelliteStatus">♧</view>
+      <view class="circle-button small" bindtap="openMemoryMenu">•••</view>
+    </view>
+  </view>
+
+  <view class="memory-tabs">
+    <view class="tab-item {{activeTab === 'memory' ? 'active' : ''}}" bindtap="switchMemoryTab">我的记忆</view>
+    <view class="tab-item {{activeTab === 'satellite' ? 'active' : ''}}" bindtap="switchSatelliteTab">Satellite 总结</view>
+  </view>
+
+  <block wx:if="{{activeTab === 'memory'}}">
+    <view class="memory-list">
+      <view wx:for="{{memoryDocs}}" wx:key="name" class="memory-card" data-name="{{item.name}}" bindlongpress="deleteDocument">
+        <view class="memory-icon">{{item.icon}}</view>
+        <view class="memory-main" data-name="{{item.name}}" bindtap="openDocument">
+          <text class="memory-title">{{item.title}}</text>
+          <text class="memory-desc">{{item.description}}</text>
+        </view>
+        <view class="memory-open" data-name="{{item.name}}" bindtap="openDocument">›</view>
+      </view>
+      <view wx:if="{{!memoryDocs.length}}" class="memory-empty">暂无记忆文档，先写下一条偏好吧。</view>
+    </view>
+
+    <view class="update-line">
+      <text class="line-rule"></text>
+      <text>⟳ 最近更新 <text class="update-count">{{memoryDocs.length}}</text> 条</text>
+      <text class="line-rule"></text>
+    </view>
+
+    <view wx:if="{{showAddForm}}" class="memory-add-card">
+      <view class="add-heading"><view class="add-title">新增记忆</view><view class="add-close" bindtap="closeAddForm">×</view></view>
+      <input
+        class="soft-input"
+        value="{{title}}"
+        placeholder="文档标题"
+        placeholder-class="placeholder"
+        bindinput="onTitleInput"
+      />
+      <textarea
+        class="soft-textarea memory-textarea"
+        value="{{content}}"
+        placeholder="写下你的偏好、习惯、节奏或长期目标"
+        placeholder-class="placeholder"
+        bindinput="onContentInput"
+      />
+      <view class="coral-button {{saving ? 'disabled' : ''}}" bindtap="saveCognition">
+        {{saving ? '保存中' : '保存记忆'}}
+      </view>
+    </view>
+
+    <view class="memory-hero">
+      <view>
+        <text class="memory-hero-title">更懂你的每一天 ✨</text>
+        <text class="memory-hero-copy">记忆会帮助管家更好地理解你，提供更贴心、个性化的服务。</text>
+      </view>
+      <image src="../../images/xhaus/dog4.jpg" mode="aspectFill" />
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="satellite-card">
+      <view class="satellite-copy">
+        <text class="satellite-title">Satellite 自动进化</text>
+        <text class="satellite-status">{{satelliteStatus}}</text>
+      </view>
+      <view class="coral-button satellite-run {{satelliteRunning ? 'disabled' : ''}}" bindtap="runSatelliteNow">
+        {{satelliteRunning ? '运行中' : '更新总结'}}
+      </view>
+    </view>
+
+    <view class="memory-list">
+      <view wx:for="{{satelliteDocs}}" wx:key="name" class="memory-card" data-name="{{item.name}}" bindlongpress="deleteDocument">
+        <view class="memory-icon satellite-icon">🪐</view>
+        <view class="memory-main" data-name="{{item.name}}" bindtap="openDocument">
+          <text class="memory-title">{{item.title}}</text>
+          <text class="memory-desc">{{item.description}}</text>
+        </view>
+        <view class="memory-open" data-name="{{item.name}}" bindtap="openDocument">›</view>
+      </view>
+      <view wx:if="{{!satelliteDocs.length}}" class="memory-empty">暂无 Satellite 总结，可点击上方按钮生成。</view>
+    </view>
+  </block>
+</view>

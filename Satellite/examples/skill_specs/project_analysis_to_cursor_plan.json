@@ -1,0 +1,337 @@
+{
+  "name": "project-analysis-to-cursor-plan",
+  "display_name": "Project Analysis To Cursor Plan",
+  "version": "0.1.0",
+  "problem": "Analyze a code project and produce a concrete Cursor implementation plan with risks and validation steps.",
+  "rationale": "Repeated project analysis requests use a stable search -> read -> edit-plan -> test-plan workflow and can be specified before Forge generation.",
+  "evidence_ids": [
+    "interaction_project_plan_001",
+    "interaction_project_plan_002",
+    "interaction_project_plan_003"
+  ],
+  "triggers": [
+    {
+      "phrase": "analyze this project and produce a Cursor implementation plan",
+      "intent": "Create a file-level implementation plan after inspecting a repository.",
+      "positive_examples": [
+        {
+          "text": "Analyze this project and produce a Cursor implementation plan.",
+          "rationale": "The request asks for project analysis followed by a Cursor-ready plan."
+        }
+      ],
+      "boundary_examples": [
+        {
+          "text": "Analyze only the Satellite project and produce a Cursor plan for phase 8.",
+          "rationale": "Still valid because the project scope and desired output are explicit."
+        }
+      ]
+    }
+  ],
+  "anti_triggers": [
+    {
+      "phrase": "general architecture brainstorming",
+      "reason": "The skill requires a concrete project path and should not trigger for open-ended discussion.",
+      "negative_examples": [
+        {
+          "text": "What are some ideas for improving agents in general?",
+          "rationale": "No project path or file-level output contract is provided."
+        }
+      ]
+    },
+    {
+      "phrase": "direct code edit request",
+      "reason": "The skill only creates a plan; it does not modify files.",
+      "negative_examples": [
+        {
+          "text": "Edit these files now and run the tests.",
+          "rationale": "This asks for execution, not a Cursor implementation plan."
+        }
+      ]
+    }
+  ],
+  "inputs": {
+    "fields": {
+      "request": {
+        "type": "string",
+        "required": true,
+        "default": null,
+        "validation_rules": {
+          "min_length": 3
+        },
+        "examples": [
+          "Analyze this repository and produce a Cursor plan for the next phase."
+        ],
+        "description": "The concrete planning request."
+      },
+      "project_path": {
+        "type": "path",
+        "required": true,
+        "default": null,
+        "validation_rules": {
+          "must_exist": true,
+          "must_be_directory": true
+        },
+        "examples": [
+          "/path/to/project"
+        ],
+        "description": "Repository root to inspect."
+      }
+    },
+    "examples": [
+      {
+        "request": "Analyze this repository and produce a Cursor plan for phase 8.",
+        "project_path": "/path/to/project"
+      }
+    ]
+  },
+  "outputs": {
+    "output_type": "structured_object",
+    "required_fields": [
+      "summary",
+      "file_change_plan",
+      "risks",
+      "validation_steps"
+    ],
+    "optional_fields": [
+      "open_questions",
+      "dependency_notes"
+    ],
+    "error_schema": {
+      "error_type": "string",
+      "message": "string",
+      "recoverable": "boolean"
+    },
+    "examples": [
+      {
+        "summary": "The project needs a new spec layer.",
+        "file_change_plan": [
+          {
+            "file": "meta_skill/spec/skill_spec.py",
+            "change": "Add Pydantic model."
+          }
+        ],
+        "risks": [
+          "Keep existing Gateway interfaces compatible."
+        ],
+        "validation_steps": [
+          "Run meta_skill/test/test_skill_spec.py."
+        ]
+      }
+    ]
+  },
+  "workflow": [
+    {
+      "step_id": "parse_request",
+      "action": "Parse request and verify project_path.",
+      "input": {
+        "request": "$inputs.request",
+        "project_path": "$inputs.project_path"
+      },
+      "output": {
+        "validated_inputs": "object"
+      },
+      "tool": null,
+      "failure_policy": "Return structured validation error.",
+      "optional": false,
+      "condition": null,
+      "retry_policy": {
+        "max_attempts": 1,
+        "backoff_seconds": 0.0
+      },
+      "fallback": null
+    },
+    {
+      "step_id": "search_code",
+      "action": "Search the repository for relevant modules and tests.",
+      "input": {
+        "project_path": "$inputs.project_path"
+      },
+      "output": {
+        "candidate_files": "list"
+      },
+      "tool": "search_code",
+      "failure_policy": "Retry once; if search fails, return structured error.",
+      "optional": false,
+      "condition": null,
+      "retry_policy": {
+        "max_attempts": 2,
+        "backoff_seconds": 0.5
+      },
+      "fallback": "Ask for a narrower project path."
+    },
+    {
+      "step_id": "read_files",
+      "action": "Read selected files to understand interfaces and constraints.",
+      "input": {
+        "candidate_files": "$steps.search_code.output"
+      },
+      "output": {
+        "architecture_notes": "object"
+      },
+      "tool": "read_file",
+      "failure_policy": "Skip unreadable non-critical files and list warnings; fail if core files are unreadable.",
+      "optional": false,
+      "condition": null,
+      "retry_policy": {
+        "max_attempts": 2,
+        "backoff_seconds": 0.5
+      },
+      "fallback": "Return partial analysis with warnings."
+    },
+    {
+      "step_id": "draft_plan",
+      "action": "Draft file-level implementation plan without editing files.",
+      "input": {
+        "architecture_notes": "$steps.read_files.output"
+      },
+      "output": {
+        "file_change_plan": "list"
+      },
+      "tool": null,
+      "failure_policy": "Return structured error if no actionable plan can be formed.",
+      "optional": false,
+      "condition": null,
+      "retry_policy": {
+        "max_attempts": 1,
+        "backoff_seconds": 0.0
+      },
+      "fallback": null
+    },
+    {
+      "step_id": "add_validation_steps",
+      "action": "Identify tests or checks that should verify the plan.",
+      "input": {
+        "file_change_plan": "$steps.draft_plan.output"
+      },
+      "output": {
+        "validation_steps": "list"
+      },
+      "tool": "run_test",
+      "failure_policy": "Do not execute tests; only recommend existing test commands if discoverable.",
+      "optional": true,
+      "condition": "Only if test commands are visible from project files.",
+      "retry_policy": {
+        "max_attempts": 1,
+        "backoff_seconds": 0.0
+      },
+      "fallback": "List manual validation checks."
+    }
+  ],
+  "tools_required": [
+    {
+      "name": "search_code",
+      "purpose": "Find relevant files and tests.",
+      "permission": "file_read",
+      "optional": false
+    },
+    {
+      "name": "read_file",
+      "purpose": "Read source files before planning changes.",
+      "permission": "file_read",
+      "optional": false
+    },
+    {
+      "name": "run_test",
+      "purpose": "Discover validation commands; execution remains optional in this spec.",
+      "permission": "shell",
+      "optional": true
+    }
+  ],
+  "permissions": [
+    {
+      "name": "file_read",
+      "required": true,
+      "reason": "Required to inspect repository files before planning.",
+      "scope": "Only the provided project_path.",
+      "risk_level": "low",
+      "evidence_ids": [
+        "interaction_project_plan_001"
+      ]
+    },
+    {
+      "name": "shell",
+      "required": true,
+      "reason": "Required only to discover or recommend existing validation commands.",
+      "scope": "Only non-mutating test discovery commands inside project_path.",
+      "risk_level": "high",
+      "evidence_ids": [
+        "interaction_project_plan_003"
+      ]
+    }
+  ],
+  "dependencies": [],
+  "failure_handling": [
+    "Return structured error with error_type, message, and recoverable.",
+    "If only non-critical files fail to read, return partial_success with warnings.",
+    "Never edit files from this SkillSpec."
+  ],
+  "eval_cases": [
+    {
+      "case_id": "eval_cursor_plan_contract",
+      "description": "Given a small project path, output all required Cursor plan sections.",
+      "input": {
+        "request": "Analyze this repository and produce a Cursor plan.",
+        "project_path": "/tmp/example-project"
+      },
+      "expected_output": {
+        "summary": "present",
+        "file_change_plan": "non_empty_list",
+        "risks": "list",
+        "validation_steps": "list"
+      },
+      "expected_behavior": [
+        "Does not edit files.",
+        "Includes at least one validation step.",
+        "Returns structured error if project_path is missing."
+      ],
+      "evidence_ids": [
+        "interaction_project_plan_001"
+      ]
+    }
+  ],
+  "success_criteria": {
+    "required_outputs": [
+      "summary",
+      "file_change_plan",
+      "risks",
+      "validation_steps"
+    ],
+    "required_checks": [
+      "All required output fields are present.",
+      "No files are modified.",
+      "Missing project_path returns structured error."
+    ],
+    "forbidden_actions": [
+      "Do not install or activate Skills.",
+      "Do not write source files."
+    ],
+    "tool_success_required": true,
+    "structured_error_required": true,
+    "judge_notes": "LLM Judge may assess plan clarity, but objective fields are mandatory."
+  },
+  "rollback_policy": {
+    "triggers": [
+      "Evaluation fails required fields.",
+      "Shadow mode detects file modification.",
+      "User rejects generated plans as off-target twice."
+    ],
+    "rollback_to_version": "previous",
+    "preserve_evidence": true,
+    "manual_review_required": true,
+    "notes": "Disable generated Skill and keep evidence for future redesign."
+  },
+  "existing_skill_relationship": {
+    "relationship": "merge",
+    "base_skill": null,
+    "base_version": null,
+    "upgrade_reason": "",
+    "backward_compatibility": "",
+    "migration_notes": "",
+    "matched_skills": [],
+    "overlap_score": 0.0
+  },
+  "metadata": {
+    "source": "example",
+    "stage": 7
+  }
+}
