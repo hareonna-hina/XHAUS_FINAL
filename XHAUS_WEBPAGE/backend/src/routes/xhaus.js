@@ -6,6 +6,7 @@ const express = require("express");
 const sessionService = require("../services/sessionService");
 const satelliteService = require("../services/satelliteService");
 const identityService = require("../services/identityService");
+const conversationHistoryService = require("../services/conversationHistoryService");
 const managedActivationService = require("../services/managedActivationService");
 const { PROJECT_ROOT, XHAUS_ROOT, SANDBOX_SKILLS_ROOT } = require("../services/projectPaths");
 const {
@@ -635,7 +636,8 @@ function safeOpenClawWorkspace(agentId) {
   return workspace;
 }
 
-function listPresetChoices(userId = "") {
+function listPresetChoices(userId = "", options = {}) {
+  const includeAvatarData = options.includeAvatarData !== false;
   const choices = [];
   if (fs.existsSync(PRESETS_ROOT)) {
     const names = fs
@@ -677,16 +679,19 @@ function listPresetChoices(userId = "") {
     for (const name of customNames) {
       const profileDir = path.join(customRoot, name);
       const meta = readProfileMeta(profileDir, name);
-      choices.push({
+      const choice = {
         index: choices.length + 1,
         value: `custom:${name}`,
         label: meta.label || readPresetLabel(profileDir, name),
         kind: "custom_profile",
-        avatar_data_url: profileAvatarDataUrl(profileDir),
         avatar_updated_at: meta.avatar_updated_at || "",
         tagline: meta.tagline || "",
         pending_text: meta.pending_text || "",
-      });
+      };
+      if (includeAvatarData) {
+        choice.avatar_data_url = profileAvatarDataUrl(profileDir);
+      }
+      choices.push(choice);
     }
   }
 
@@ -1286,7 +1291,7 @@ router.post("/xhaus/activate", async (req, res) => {
     const websocketUrl = String(
       (req.body && req.body.websocket_url) || XHAUS_DEFAULT_WEBSOCKET || "ws://127.0.0.1:18789"
     ).trim();
-    const choices = listPresetChoices(rt.userId).filter((item) => item.kind !== "custom");
+    const choices = listPresetChoices(rt.userId, { includeAvatarData: false }).filter((item) => item.kind !== "custom");
     const choice = choices[0] || null;
     if (websocketUrl) {
       setRuntimeGatewayUrl(websocketUrl);
@@ -1340,7 +1345,8 @@ router.post("/xhaus/stop", async (req, res) => {
 });
 
 router.get("/xhaus/presets", (req, res) => {
-  return sendOk(res, { choices: listPresetChoices(requestUserId(req)) });
+  const includeAvatarData = String(req.query?.summary || "") !== "1";
+  return sendOk(res, { choices: listPresetChoices(requestUserId(req), { includeAvatarData }) });
 });
 
 router.get("/xhaus/persona-gallery", (req, res) => {
@@ -1350,7 +1356,7 @@ router.get("/xhaus/persona-gallery", (req, res) => {
 router.post("/xhaus/switch-persona", async (req, res) => {
   const rt = runtimeStateFor(req);
   const userId = requestUserId(req);
-  const choices = listPresetChoices(userId).filter((item) => item.kind !== "custom");
+  const choices = listPresetChoices(userId, { includeAvatarData: false }).filter((item) => item.kind !== "custom");
   if (!choices.length) {
     return sendError(res, 50012, "xhaus_persona_not_found", 500);
   }
@@ -1462,10 +1468,11 @@ router.post("/xhaus/custom-profiles", (req, res) => {
       return sendError(res, 40053, err.code || "invalid_avatar_data", 400);
     }
   }
-  return sendOk(res, {
-    profile: profileInfo(resolved.id, resolved.dir),
-    choices: listPresetChoices(userId),
-  }, "custom_profile_saved");
+  const payload = { profile: profileInfo(resolved.id, resolved.dir) };
+  if (req.body?.include_choices !== false) {
+    payload.choices = listPresetChoices(userId);
+  }
+  return sendOk(res, payload, "custom_profile_saved");
 });
 
 router.put("/xhaus/custom-profiles/:id/avatar", (req, res) => {
@@ -1494,10 +1501,11 @@ router.put("/xhaus/custom-profiles/:id/avatar", (req, res) => {
   } catch (err) {
     return sendError(res, 40053, err.code || "invalid_avatar_data", 400);
   }
-  return sendOk(res, {
-    profile: profileInfo(resolved.id, resolved.dir),
-    choices: listPresetChoices(userId),
-  }, "custom_profile_avatar_saved");
+  const payload = { profile: profileInfo(resolved.id, resolved.dir) };
+  if (req.body?.include_choices !== false) {
+    payload.choices = listPresetChoices(userId);
+  }
+  return sendOk(res, payload, "custom_profile_avatar_saved");
 });
 
 router.put("/xhaus/custom-profiles/:id/docs/:file", (req, res) => {
@@ -1528,10 +1536,11 @@ router.put("/xhaus/custom-profiles/:id/docs/:file", (req, res) => {
     label: meta.label || resolved.id,
     updated_at: new Date().toISOString(),
   }), null, 2), "utf8");
-  return sendOk(res, {
-    profile: profileInfo(resolved.id, resolved.dir),
-    file: fileName,
-  }, "custom_profile_doc_saved");
+  const payload = { file: fileName };
+  if (req.body?.include_profile !== false) {
+    payload.profile = profileInfo(resolved.id, resolved.dir);
+  }
+  return sendOk(res, payload, "custom_profile_doc_saved");
 });
 
 router.put("/xhaus/custom-profiles/:id", (req, res) => {
@@ -1549,7 +1558,11 @@ router.put("/xhaus/custom-profiles/:id", (req, res) => {
     return sendError(res, 40450, "profile_not_found", 404);
   }
   const label = String(req.body?.label || readProfileMeta(resolved.dir, resolved.id).label || resolved.id).trim() || resolved.id;
-  writeProfile(resolved.dir, resolved.id, label, req.body?.docs, profileMetaPatchFromBody(req.body));
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, "docs")) {
+    writeProfile(resolved.dir, resolved.id, label, req.body.docs, profileMetaPatchFromBody(req.body));
+  } else {
+    updateProfileMeta(resolved.dir, resolved.id, Object.assign({}, profileMetaPatchFromBody(req.body), { label }));
+  }
   if (req.body?.avatar_data_url) {
     try {
       const avatarUpdatedAt = saveProfileAvatar(resolved.dir, req.body.avatar_data_url);
@@ -1558,10 +1571,11 @@ router.put("/xhaus/custom-profiles/:id", (req, res) => {
       return sendError(res, 40053, err.code || "invalid_avatar_data", 400);
     }
   }
-  return sendOk(res, {
-    profile: profileInfo(resolved.id, resolved.dir),
-    choices: listPresetChoices(userId),
-  }, "custom_profile_saved");
+  const payload = { profile: profileInfo(resolved.id, resolved.dir) };
+  if (req.body?.include_choices !== false) {
+    payload.choices = listPresetChoices(userId);
+  }
+  return sendOk(res, payload, "custom_profile_saved");
 });
 
 router.delete("/xhaus/custom-profiles/:id", (req, res) => {
@@ -1629,7 +1643,7 @@ router.post("/xhaus/input", (req, res) => {
   }
 
   if (prompt.type === "persona" && /^\d+$/.test(value)) {
-    const requestedChoice = listPresetChoices(rt.userId).find((item) => item.index === Number(value));
+    const requestedChoice = listPresetChoices(rt.userId, { includeAvatarData: false }).find((item) => item.index === Number(value));
     if (requestedChoice && requestedChoice.kind === "custom") {
       return sendError(res, 40911, "custom_profile_requires_web_editor", 409, runtimeView(rt));
     }
@@ -1637,7 +1651,7 @@ router.post("/xhaus/input", (req, res) => {
 
   rt.xhausLastInput = value || "<ENTER>";
   if (prompt.type === "persona" && /^\d+$/.test(value)) {
-    const choice = listPresetChoices(rt.userId).find((item) => item.index === Number(value));
+    const choice = listPresetChoices(rt.userId, { includeAvatarData: false }).find((item) => item.index === Number(value));
     if (choice) {
       const selectedAgent = agentFromChoice(choice);
       if (selectedAgent) {
@@ -1675,6 +1689,14 @@ router.post("/xhaus/web-session", async (req, res) => {
     sessionId,
     openid: `web:${userId}`,
   });
+  const requestedConversationId = conversationHistoryService.safeConversationId(req.body?.conversation_id);
+  if (requestedConversationId) {
+    const conversation = conversationHistoryService.getConversation(userId, requestedConversationId);
+    if (conversation) {
+      await sessionService.updateConversation(session.sessionId, requestedConversationId);
+      await sessionService.appendMessages(session.sessionId, (conversation.messages || []).map((message) => ({ role: message.role, content: message.text })));
+    }
+  }
   const token = signToken({ userId: session.userId, sessionId: session.sessionId });
 
   return sendOk(res, {
@@ -1686,6 +1708,27 @@ router.post("/xhaus/web-session", async (req, res) => {
     builtin_skills_installed_now: builtIns.installed,
     builtin_skill_warnings: builtIns.warnings,
   });
+});
+
+router.get("/xhaus/conversations", async (req, res) => {
+  return sendOk(res, { conversations: conversationHistoryService.listConversations(req.auth.userId) });
+});
+
+router.get("/xhaus/conversations/:conversation_id", async (req, res) => {
+  const conversation = conversationHistoryService.getConversation(req.auth.userId, req.params.conversation_id);
+  if (!conversation) return sendError(res, 40470, "conversation_not_found", 404);
+  return sendOk(res, { conversation });
+});
+
+router.put("/xhaus/conversations/:conversation_id", async (req, res) => {
+  const conversation = conversationHistoryService.saveConversation(req.auth.userId, Object.assign({}, req.body || {}, { id: req.params.conversation_id }));
+  if (!conversation) return sendError(res, 40070, "invalid_conversation", 400);
+  return sendOk(res, { conversation: Object.assign({}, conversation, { messages: undefined }) }, "conversation_saved");
+});
+
+router.delete("/xhaus/conversations/:conversation_id", async (req, res) => {
+  if (!conversationHistoryService.deleteConversation(req.auth.userId, req.params.conversation_id)) return sendError(res, 40071, "conversation_not_deletable", 400);
+  return sendOk(res, { conversation_id: req.params.conversation_id }, "conversation_deleted");
 });
 
 router.post("/xhaus/skills/install", async (req, res) => {
@@ -1905,14 +1948,17 @@ router.get("/xhaus/satellite/proposal", (req, res) => {
 });
 
 router.post("/xhaus/satellite/run", async (req, res) => {
+  const userId = requestUserId(req);
   const state = await satelliteService.runNow({
     force: req.body?.force !== false,
     reason: req.body?.reason || "manual",
-    userId: requestUserId(req),
+    userId,
     apply: false,
     mode: "proposal",
   });
-  return sendOk(res, state, "satellite_run_finished");
+  return sendOk(res, Object.assign({}, state, {
+    report: satelliteService.getReport(userId),
+  }), "satellite_run_finished");
 });
 
 router.post("/xhaus/satellite/apply", async (req, res) => {

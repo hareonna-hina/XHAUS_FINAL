@@ -1,6 +1,5 @@
 const api = require("../../services/apiService");
 const conversationStore = require("../../services/conversationService");
-const fusionStore = require("../../services/fusionService");
 const markdown = require("../../services/markdownService");
 
 const POLL_INTERVAL_MS = 300;
@@ -33,44 +32,20 @@ function titleFromMessages(messages) {
 }
 
 function normalizeAgentForChat(value) {
-  const id = String(value || "default_butler").replace(/^custom:/, "").toLowerCase();
+  const id = String(value || "main").replace(/^custom:/, "").toLowerCase();
   const map = {
-    main: "default_butler",
-    default_butler: "default_butler",
+    default_butler: "main",
     emma: "emma",
     franziska: "franziska",
     elegant_maid: "elegant_maid",
   };
-  return map[id] || id || "default_butler";
-}
-
-function imageForAgent(value, label) {
-  const key = `${value || ""} ${label || ""}`.toLowerCase();
-  if (key.includes("emma")) return "../../images/xhaus/butler-emma.jpg";
-  if (key.includes("franziska")) return "../../images/xhaus/butler-franziska.jpg";
-  if (key.includes("maid") || key.includes("女仆")) return "../../images/xhaus/butler-maid.jpg";
-  return "../../images/xhaus/butler-default.png";
-}
-
-function heroForAgent(value, label) {
-  return "../../images/xhaus/dog1.jpg";
-}
-
-function fusionView(artifact) {
-  if (!artifact) return null;
-  const progress = fusionStore.progressOf(artifact);
-  const active = (artifact.nodes || []).find((item) => item.id === artifact.active_node_id);
-  return Object.assign({}, artifact, {
-    progress,
-    statusLabel: artifact.status === "completed" ? "已完成" : artifact.status === "waiting_confirmation" ? "待确认" : "进行中",
-    subtitle: active ? `正在${active.label || active.title}` : "计划已整理完成",
-  });
+  return map[id] || id || "main";
 }
 
 function personaErrorMessage(err) {
   const message = err && err.message ? err.message : "";
   if (/request|fail|timeout|ERR|Network/i.test(message)) {
-    return "小程序接口暂不可用，请检查 3001 服务";
+    return "后端不可用，请检查 apiBase 和本机 backend";
   }
   if (message === "xhaus_persona_not_found") {
     return "未找到管家预设，请检查 XHAUS_ROOT";
@@ -87,11 +62,6 @@ function personaErrorMessage(err) {
   return "切换失败";
 }
 
-function isExpiredSessionError(err) {
-  const message = err && err.message ? err.message : "";
-  return ["session_not_found", "invalid_token", "token_mismatch", "missing_token"].includes(message);
-}
-
 Page({
   data: {
     hasStarted: false,
@@ -99,10 +69,8 @@ Page({
     apiBase: "",
     openclawStatus: "连接中",
     xhausStatus: "idle",
-    activeAgentId: "default_butler",
+    activeAgentId: "main",
     activeAgentLabel: "默认管家",
-    agentAvatar: "../../images/xhaus/butler-default.png",
-    agentHeroImage: "../../images/xhaus/dog1.jpg",
     activeConversationId: "",
     conversationTitle: "新的对话",
     messages: [],
@@ -113,29 +81,22 @@ Page({
     lastSeq: 0,
     scrollTarget: "",
     session: null,
-    fusionArtifact: null,
-    fusionCardCollapsed: false,
-    replyingHint: "正在为你细心整理…",
     quickPrompts: [
       {
-        label: "餐饮推荐",
-        icon: "♨",
+        label: "餐饮",
         prompt: "帮我规划今晚吃饭，按我的口味选餐厅并安排路线。",
       },
       {
-        label: "出行规划",
-        icon: "✈",
+        label: "娱乐",
+        prompt: "给我安排一个放松的周末娱乐计划。",
+      },
+      {
+        label: "出行",
         prompt: "帮我规划去目的地的最优出行方案。",
       },
       {
-        label: "日程安排",
-        icon: "▣",
+        label: "日程",
         prompt: "帮我把今天剩下的事情排成一个详细日程。",
-      },
-      {
-        label: "娱乐放松",
-        icon: "♫",
-        prompt: "给我安排一个放松的周末娱乐计划。",
       },
     ],
   },
@@ -144,9 +105,7 @@ Page({
     this.pollTimer = null;
     this.statusTimer = null;
     this.currentAssistantId = "";
-    this.hasReceivedToken = false;
     this.conversation = null;
-    this.conversationLaunchId = 0;
     this.updateSafeTop();
     this.setData({
       apiBase: api.getApiBase(),
@@ -155,7 +114,7 @@ Page({
 
   onShow() {
     if (this.data.hasStarted) {
-      this.ensureConversationForAppOpen();
+      this.restoreActiveConversation();
     }
   },
 
@@ -168,9 +127,13 @@ Page({
   },
 
   updateSafeTop() {
-    const info = typeof wx.getWindowInfo === "function" ? wx.getWindowInfo() : null;
-    const statusBarHeight = info && info.statusBarHeight ? info.statusBarHeight : 24;
-    this.setData({ safeTop: statusBarHeight + 4 });
+    if (typeof wx.getMenuButtonBoundingClientRect !== "function") {
+      return;
+    }
+    const rect = wx.getMenuButtonBoundingClientRect();
+    if (rect && rect.bottom) {
+      this.setData({ safeTop: rect.bottom + 10 });
+    }
   },
 
   startExperience() {
@@ -179,7 +142,8 @@ Page({
     }
     this.setData({ hasStarted: true });
     api.ensureIdentity()
-      .then(() => this.ensureConversationForAppOpen())
+      .then(() => this.restoreActiveConversation())
+      .then(() => this.switchPersona({ random: false, silent: true }))
       .catch(() => {
         // The chat view can still open; the user will see status feedback.
       });
@@ -207,23 +171,9 @@ Page({
             }
             api.restoreIdentity(code)
               .then((next) => {
-                conversationStore.setActiveId("");
-                this.conversation = null;
-                this.conversationLaunchId = 0;
-                const app = typeof getApp === "function" ? getApp() : null;
-                if (app && app.globalData) {
-                  app.globalData.conversationLaunchId += 1;
-                }
-                this.setData({
-                  session: null,
-                  messages: [],
-                  fusionArtifact: null,
-                  fusionCardCollapsed: false,
-                });
-                return conversationStore.syncFromServer()
-                  .catch(() => 0)
-                  .then(() => this.ensureConversationForAppOpen())
-                  .then(() => {
+                this.setData({ session: null });
+                this.createBackendSession().then((session) => {
+                  this.setData({ session });
                   wx.showToast({ title: `已恢复 ${next.bind_code}`, icon: "none" });
                 });
               })
@@ -253,18 +203,6 @@ Page({
     });
   },
 
-  ensureConversationForAppOpen() {
-    const app = typeof getApp === "function" ? getApp() : null;
-    const nextLaunchId = app && app.globalData ? app.globalData.conversationLaunchId : 1;
-    if (this.conversation && this.conversationLaunchId === nextLaunchId) {
-      return Promise.resolve(this.conversation);
-    }
-    this.conversationLaunchId = nextLaunchId;
-    this.stopPolling();
-    this.currentAssistantId = "";
-    return this.createNewConversation();
-  },
-
   restoreActiveConversation() {
     const activeId = conversationStore.getActiveId();
     const existing = activeId ? conversationStore.getConversation(activeId) : null;
@@ -292,8 +230,6 @@ Page({
         session,
         agentId: this.data.activeAgentId,
         agentLabel: this.data.activeAgentLabel,
-        agentAvatar: this.data.agentAvatar,
-        agentHeroImage: this.data.agentHeroImage,
       });
       this.conversation = conversation;
       this.setConversationData(conversation);
@@ -303,22 +239,11 @@ Page({
 
   setConversationData(conversation) {
     const messages = prepareMessages(conversation.messages || []);
-    const fusionArtifact = fusionView(fusionStore.getArtifact(conversation.id));
-    const agentId = conversation.agentId || this.data.activeAgentId;
-    const agentLabel = conversation.agentLabel || this.data.activeAgentLabel;
     this.setData({
       activeConversationId: conversation.id,
       conversationTitle: conversation.title || titleFromMessages(messages),
       session: conversation.session || null,
       messages,
-      activeAgentId: normalizeAgentForChat(agentId),
-      activeAgentLabel: agentLabel,
-      agentAvatar: normalizeAgentForChat(agentId) === "default_butler"
-        ? imageForAgent(agentId, agentLabel)
-        : (conversation.agentAvatar || imageForAgent(agentId, agentLabel)),
-      agentHeroImage: conversation.agentHeroImage || heroForAgent(agentId, agentLabel),
-      fusionArtifact,
-      fusionCardCollapsed: false,
       scrollTarget: messages.length ? `msg-${messages[messages.length - 1].id}` : "",
     });
   },
@@ -339,8 +264,6 @@ Page({
       customTitle: useCustomTitle,
       agentId: this.data.activeAgentId,
       agentLabel: this.data.activeAgentLabel,
-      agentAvatar: this.data.agentAvatar,
-      agentHeroImage: this.data.agentHeroImage,
       session: this.data.session,
       messages,
     }));
@@ -361,27 +284,49 @@ Page({
   },
 
   switchPersona(options = {}) {
-    const choice = options.choice;
-    if (!choice || this.data.isSwitchingPersona) {
+    const random = options.random !== false;
+    if (this.data.isSwitchingPersona) {
       return Promise.resolve();
     }
-    const id = normalizeAgentForChat(choice.value || choice.agent_id || "main");
-    const label = String(choice.label || choice.name || "默认管家").replace(/（我的管家）$/, "");
-    const agentAvatar = String(choice.image || choice.avatar || imageForAgent(id, label));
-    const agentHeroImage = String(choice.heroImage || heroForAgent(id, label));
-    this.setData({
-      activeAgentId: id,
-      activeAgentLabel: label,
-      agentAvatar,
-      agentHeroImage,
-      xhausStatus: "已切换",
-      isSwitchingPersona: false,
-    });
-    this.persistConversation();
-    if (!options.silent) {
-      wx.showToast({ title: `已切换到 ${label}`, icon: "none" });
-    }
-    return Promise.resolve();
+    this.setData({ isSwitchingPersona: true, xhausStatus: "切换中" });
+    const payload = Object.assign(options.personaIndex
+      ? { persona_index: options.personaIndex }
+      : random
+        ? {}
+        : { persona_index: 1 });
+    return api.request({
+      url: "/api/xhaus/switch-persona",
+      method: "POST",
+      data: payload,
+    })
+      .then((response) => {
+        if (!response || response.code !== 0) {
+          throw new Error((response && response.message) || "persona_switch_failed");
+        }
+        const selected = response.data && response.data.selected;
+        const runtime = response.data && response.data.runtime;
+        const active = runtime && runtime.active_agent;
+        const label = (active && active.label) || (selected && selected.label) || this.data.activeAgentLabel;
+        const id = (selected && selected.agent_id) || (active && active.id) || (selected && selected.value) || this.data.activeAgentId;
+        this.setData({
+          activeAgentId: normalizeAgentForChat(id),
+          activeAgentLabel: label,
+          xhausStatus: runtime && runtime.status ? runtime.status : "已切换",
+          isSwitchingPersona: false,
+        });
+        this.persistConversation();
+        if (!options.silent) {
+          wx.showToast({ title: `已切换到 ${label}`, icon: "none" });
+        }
+      })
+      .catch((err) => {
+        console.error("persona_switch_failed", err);
+        const message = personaErrorMessage(err);
+        this.setData({ isSwitchingPersona: false, xhausStatus: message });
+        if (!options.silent) {
+          wx.showToast({ title: message, icon: "none" });
+        }
+      });
   },
 
   randomPersona() {
@@ -393,7 +338,7 @@ Page({
       events: {
         personaSelected: (choice) => {
           if (choice && choice.index) {
-            this.switchPersona({ choice });
+            this.switchPersona({ random: false, personaIndex: choice.index });
           }
         },
       },
@@ -405,7 +350,7 @@ Page({
     this.currentAssistantId = "";
     this.createNewConversation().then(() => {
       wx.showToast({ title: "已新建对话", icon: "none" });
-    }).catch(() => wx.showToast({ title: "创建对话失败", icon: "none" }));
+    });
   },
 
   openSkillPage() {
@@ -416,59 +361,9 @@ Page({
     wx.navigateTo({ url: "/pages/memory/index" });
   },
 
-  openSatellitePage() {
-    wx.navigateTo({ url: "/pages/memory/index?tab=satellite" });
-  },
-
-  openHomePage() {
-    wx.showToast({ title: "已在首页", icon: "none" });
-  },
-
-  openMePage() {
-    wx.navigateTo({ url: "/pages/me/index" });
-  },
-
   openHistoryPage() {
     this.persistConversation();
     wx.navigateTo({ url: "/pages/history/index" });
-  },
-
-  showStatusNotice() {
-    wx.showToast({
-      title: `OpenClaw ${this.data.openclawStatus} · ${this.data.activeAgentLabel}`,
-      icon: "none",
-    });
-  },
-
-  closeFusionCard() {
-    this.setData({ fusionCardCollapsed: true });
-  },
-
-  restoreFusionCard() {
-    this.setData({ fusionCardCollapsed: false });
-  },
-
-  openFusionCenter() {
-    const conversationId = this.data.activeConversationId;
-    if (!conversationId || !this.data.fusionArtifact) return;
-    wx.navigateTo({
-      url: `/pages/fusionCenter/index?conversationId=${encodeURIComponent(conversationId)}`,
-    });
-  },
-
-  applyFusionEvent(event) {
-    const normalized = event && typeof event === "object" ? event : {};
-    const type = normalized.type || normalized.event;
-    if (type !== "fusion.patch") return false;
-    const payload = normalized.payload || normalized;
-    const saved = fusionStore.saveArtifact(this.data.activeConversationId, Object.assign({}, payload, {
-      local_fallback: false,
-    }));
-    this.setData({
-      fusionArtifact: fusionView(saved),
-      fusionCardCollapsed: payload.auto_open === false,
-    });
-    return true;
   },
 
   editConversationTitle() {
@@ -515,16 +410,7 @@ Page({
 
     const userMessage = makeMessage("user", text);
     const assistantMessage = makeMessage("assistant", "");
-    assistantMessage.pending = true;
     this.currentAssistantId = assistantMessage.id;
-    this.hasReceivedToken = false;
-    let fusionArtifact = fusionStore.getArtifact(this.data.activeConversationId);
-    if (fusionStore.shouldTrigger(text, fusionArtifact)) {
-      fusionArtifact = fusionStore.createArtifact({
-        conversationId: this.data.activeConversationId,
-        message: text,
-      });
-    }
     this.setData({
       messages: this.data.messages.concat([userMessage, assistantMessage]),
       inputValue: "",
@@ -532,8 +418,6 @@ Page({
       currentTaskId: "",
       lastSeq: 0,
       scrollTarget: `msg-${assistantMessage.id}`,
-      fusionArtifact: fusionView(fusionArtifact),
-      fusionCardCollapsed: false,
     });
     this.persistConversation();
 
@@ -547,15 +431,14 @@ Page({
         token: currentSession.token,
         message: text,
         agent: normalizeAgentForChat(this.data.activeAgentId),
-        agent_label: this.data.activeAgentLabel,
-        use_active_agent: false,
+        use_active_agent: true,
         client: "wechat_miniprogram",
       },
     });
 
     sendChatRequest(session)
       .catch((err) => {
-        if (isExpiredSessionError(err)) {
+        if (err && err.message === "session_not_found") {
           return this.createBackendSession().then((freshSession) => {
             this.setData({ session: freshSession });
             if (this.conversation) {
@@ -603,12 +486,7 @@ Page({
           }
           const payload = response.data || {};
           const deltas = payload.deltas || [];
-          deltas.forEach((delta) => {
-            if (!this.applyFusionEvent(delta)) {
-              this.appendAssistantDelta(delta.content || "");
-            }
-          });
-          (payload.events || []).forEach((event) => this.applyFusionEvent(event));
+          deltas.forEach((delta) => this.appendAssistantDelta(delta.content || ""));
           this.setData({ lastSeq: payload.seq || this.data.lastSeq });
 
           if (payload.status === "done") {
@@ -627,15 +505,9 @@ Page({
   },
 
   appendAssistantDelta(content) {
-    if (!content) return;
-    if (!this.hasReceivedToken) {
-      this.hasReceivedToken = true;
-      const artifact = fusionStore.updateTaskPhase(this.data.activeConversationId, "first_token");
-      if (artifact) this.setData({ fusionArtifact: fusionView(artifact) });
-    }
     const messages = this.data.messages.map((item) => {
       if (item.id !== this.currentAssistantId) return item;
-      return decorateMessage(Object.assign({}, item, { text: `${item.text || ""}${content}`, pending: false }));
+      return decorateMessage(Object.assign({}, item, { text: `${item.text || ""}${content}` }));
     });
     this.setData({
       messages,
@@ -646,11 +518,9 @@ Page({
   finishTask() {
     this.stopPolling();
     this.currentAssistantId = "";
-    const artifact = fusionStore.updateTaskPhase(this.data.activeConversationId, "done");
     this.setData({
       isSending: false,
       currentTaskId: "",
-      fusionArtifact: fusionView(artifact || this.data.fusionArtifact),
     });
     this.persistConversation();
   },
@@ -660,7 +530,7 @@ Page({
     this.stopPolling();
     const raw = err && err.message ? err.message : "";
     const detail = /request|fail|timeout|Network/i.test(raw)
-      ? "小程序接口暂不可用：请确认 envList.js 指向远程 3001 服务。"
+      ? "后端不可用：请确认本机 backend 正在运行，并且 envList.js 的 apiBase 指向这台电脑。"
       : /Unknown agent id|404/i.test(raw)
         ? "当前管家还没有在 OpenClaw 注册完成，请先换管家并等待 XHAUS 完成初始化。"
         : raw || "OpenClaw 暂时没有返回，请检查网关与模型服务。";

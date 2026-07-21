@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:human": "node scripts/start_human_demo.mjs",
+    "check:human-demo": "node scripts/check_human_demo.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",

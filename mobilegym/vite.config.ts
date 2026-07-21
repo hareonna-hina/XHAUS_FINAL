@@ -1,6 +1,7 @@
 
 import path from 'path';
 import fs from 'fs';
+import { createHash, timingSafeEqual } from 'crypto';
 import { Readable } from 'stream';
 import { execFileSync, spawn, type ChildProcess } from 'child_process';
 import { fileURLToPath } from 'url';
@@ -10,6 +11,103 @@ import react from '@vitejs/plugin-react';
 // Fix for __dirname in ESM
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const HUMAN_ACCESS_COOKIE = 'mobilegym_human_access';
+
+function constantTimeEqual(left: string, right: string) {
+  const leftBuffer = Buffer.from(left);
+  const rightBuffer = Buffer.from(right);
+  return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+function readCookie(cookieHeader: string | undefined, name: string) {
+  if (!cookieHeader) return '';
+  for (const part of cookieHeader.split(';')) {
+    const [rawName, ...rawValue] = part.trim().split('=');
+    if (rawName !== name) continue;
+    try {
+      return decodeURIComponent(rawValue.join('='));
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function redactAccessUrl(rawUrl: string) {
+  try {
+    const url = new URL(rawUrl, 'http://mobilegym.local');
+    for (const key of ['demo_token', 'monitor_token']) {
+      if (url.searchParams.has(key)) url.searchParams.set(key, '[redacted]');
+    }
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return rawUrl;
+  }
+}
+
+/**
+ * Protects the public human-exploration process. The launcher enables this
+ * middleware whenever it binds outside loopback. A valid query token is
+ * exchanged for an HttpOnly cookie and then removed from the browser URL.
+ */
+function humanAccessPlugin() {
+  const required = process.env.MOBILEGYM_HUMAN_REQUIRE_TOKEN === '1';
+  const token = String(process.env.MOBILEGYM_HUMAN_TOKEN || '').trim();
+  const cookieValue = token ? createHash('sha256').update(token).digest('hex') : '';
+
+  const handler = (req, res, next) => {
+    if (!required) {
+      next();
+      return;
+    }
+
+    if (!token) {
+      res.statusCode = 503;
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.end('MobileGym human access is unavailable: the demo token is not configured.');
+      return;
+    }
+
+    const url = new URL(req.url || '/', 'http://mobilegym.local');
+    const queryToken = url.searchParams.get('demo_token') || '';
+    if (constantTimeEqual(queryToken, token)) {
+      url.searchParams.delete('demo_token');
+      const cleanLocation = `${url.pathname}${url.search}` || '/';
+      res.statusCode = 303;
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Location', cleanLocation);
+      res.setHeader(
+        'Set-Cookie',
+        `${HUMAN_ACCESS_COOKIE}=${cookieValue}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200`,
+      );
+      res.end();
+      return;
+    }
+
+    const cookie = readCookie(req.headers?.cookie, HUMAN_ACCESS_COOKIE);
+    if (constantTimeEqual(cookie, cookieValue)) {
+      next();
+      return;
+    }
+
+    res.statusCode = 401;
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><title>MobileGym access required</title><body><h1>Access required</h1><p>Open the human exploration URL with a valid demo token.</p></body></html>`);
+  };
+
+  return {
+    name: 'human-access',
+    configureServer(server) {
+      server.middlewares.use(handler);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(handler);
+    },
+  };
+}
 
 /**
  * Vite plugin to log HTTP access requests
@@ -25,7 +123,7 @@ function accessLogPlugin() {
       const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
       const status = res.statusCode;
       const method = req.method || 'GET';
-      const url = req.url || '/';
+      const url = redactAccessUrl(req.url || '/');
       
       const statusColor = status >= 400 ? '\x1b[31m' : status >= 300 ? '\x1b[33m' : '\x1b[32m';
       console.log(`${time} \x1b[36m${method}\x1b[0m ${url} ${statusColor}${status}\x1b[0m ${duration}ms`);
@@ -817,6 +915,24 @@ function tailwindCliPlugin() {
 }
 
 /**
+ * The standalone human demo is intentionally kept as plain HTML/CSS/JS under
+ * web/. Copy it beside the production simulator bundle so /web/index.html can
+ * embed the built root app instead of loading the Vite dev-module graph.
+ */
+function humanDemoBuildPlugin() {
+  return {
+    name: 'human-demo-build',
+    closeBundle() {
+      const sourceDir = path.resolve(__dirname, 'web');
+      const outputDir = path.resolve(__dirname, 'dist', 'web');
+      fs.rmSync(outputDir, { recursive: true, force: true });
+      fs.cpSync(sourceDir, outputDir, { recursive: true });
+      console.log('[human-demo] Copied web/ to dist/web/');
+    },
+  };
+}
+
+/**
  * Unified API Gateway (single same-origin entry)
  *
  * Motivation:
@@ -1432,6 +1548,7 @@ export default defineConfig(({ mode }) => {
       allowedHosts: true as const,
       watch: {
         ignored: [
+          '**/.venv/**',
           '**/runs/**',
           '**/runs-old/**',
           '**/runs-*/**',
@@ -1441,8 +1558,10 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       tailwindCliPlugin(),
+      humanDemoBuildPlugin(),
       react(),
       accessLogPlugin(),
+      humanAccessPlugin(),
       serveAppAssetsPlugin(),
       serveCdnPlugin(),
       mapServiceWorkerPlugin(),

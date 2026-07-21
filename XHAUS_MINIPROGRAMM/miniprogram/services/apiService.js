@@ -1,6 +1,6 @@
 const { envList } = require("../envList");
 
-const API_BASE_OVERRIDE_KEY = "xhaus_api_base_v2";
+const API_BASE_OVERRIDE_KEY = "xhaus_api_base";
 const IDENTITY_KEY = "xhaus_identity";
 
 function normalizeApiBase(base) {
@@ -29,7 +29,7 @@ function getApiBase() {
 
   const matched = envList.find((item) => item.envVersion === envVersion);
   const develop = envList.find((item) => item.envVersion === "develop");
-  return normalizeApiBase((matched && matched.apiBase) || (develop && develop.apiBase) || "http://36.103.203.67:3001");
+  return normalizeApiBase((matched && matched.apiBase) || (develop && develop.apiBase) || "http://127.0.0.1:3001");
 }
 
 function request({ url, method = "GET", data, headers }) {
@@ -84,27 +84,7 @@ function getIdentity() {
 function ensureIdentity() {
   const cached = getIdentity();
   if (cached && cached.user_id) {
-    return request({ url: "/api/identity/current" })
-      .then((response) => {
-        const identity = (response && response.data) || cached;
-        saveIdentity(identity);
-        return getIdentity();
-      })
-      .catch((err) => {
-        const message = err && err.message ? err.message : "";
-        if (!["identity_not_found", "identity_proof_required", "missing_user_id"].includes(message)) {
-          throw err;
-        }
-        return request({
-          url: "/api/identity/create",
-          method: "POST",
-          data: {},
-        }).then((response) => {
-          const identity = (response && response.data) || {};
-          saveIdentity(identity);
-          return identity;
-        });
-      });
+    return Promise.resolve(cached);
   }
   return request({
     url: "/api/identity/create",
@@ -129,10 +109,6 @@ function restoreIdentity(bindCode) {
   });
 }
 
-function listServerConversations() {
-  return request({ url: "/api/xhaus/conversations" });
-}
-
 module.exports = {
   ensureIdentity,
   getApiBase,
@@ -140,5 +116,4 @@ module.exports = {
   normalizeApiBase,
   request,
   restoreIdentity,
-  listServerConversations,
 };

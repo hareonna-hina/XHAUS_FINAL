@@ -1,54 +1,28 @@
 const api = require("../../services/apiService");
 
-const MEMORY_ICONS = ["💗", "🌙", "🗓", "📍", "☁️", "⭐"];
-
-function isSatelliteDocument(item) {
-  const name = String((item && item.name) || "").toLowerCase();
-  return name.includes("satellite") || name.includes("自动进化") || name.includes("总结");
-}
-
-function readableTitle(name) {
-  return String(name || "未命名文档")
-    .replace(/\.md$/i, "")
-    .replace(/^Satellite-/, "Satellite ");
-}
-
-function decorateDocument(item, index) {
-  const title = readableTitle(item.name);
-  return Object.assign({}, item, {
-    icon: MEMORY_ICONS[index % MEMORY_ICONS.length],
-    title,
-    description: item.preview || item.summary || item.updated_at || "点击查看完整内容",
-  });
-}
-
 Page({
   data: {
     safeTop: 80,
-    activeTab: "memory",
     title: "我的偏好与节奏",
     content: "",
     saving: false,
     docs: [],
-    memoryDocs: [],
-    satelliteDocs: [],
     satelliteStatus: "状态读取中",
     satelliteRunning: false,
-    showAddForm: false,
+    satelliteActioning: false,
+    proposal: null,
   },
 
-  onLoad(options = {}) {
+  onLoad() {
     this.satelliteTimer = null;
     this.updateSafeTop();
-    if (options.tab === "satellite") {
-      this.setData({ activeTab: "satellite" });
-    }
     this.loadDocs();
     this.loadSatelliteStatus();
+    this.loadProposal();
   },
 
   onShow() {
-    this.loadDocs();
+    this.loadProposal();
   },
 
   onUnload() {
@@ -56,41 +30,13 @@ Page({
   },
 
   updateSafeTop() {
-    const info = typeof wx.getWindowInfo === "function" ? wx.getWindowInfo() : null;
-    this.setData({ safeTop: (info && info.statusBarHeight ? info.statusBarHeight : 24) + 4 });
-  },
-
-  goBack() {
-    wx.navigateBack();
-  },
-
-  noop() {},
-
-  showSatelliteStatus() {
-    wx.showToast({ title: this.data.satelliteStatus, icon: "none" });
-  },
-
-  openMemoryMenu() {
-    wx.showActionSheet({
-      itemList: ["新增记忆", "刷新列表", "打开 Satellite 总结"],
-      success: (result) => {
-        if (result.tapIndex === 0) this.setData({ showAddForm: true, activeTab: "memory" });
-        if (result.tapIndex === 1) this.loadDocs();
-        if (result.tapIndex === 2) this.setData({ activeTab: "satellite" });
-      },
-    });
-  },
-
-  closeAddForm() {
-    this.setData({ showAddForm: false });
-  },
-
-  switchMemoryTab() {
-    this.setData({ activeTab: "memory" });
-  },
-
-  switchSatelliteTab() {
-    this.setData({ activeTab: "satellite" });
+    if (typeof wx.getMenuButtonBoundingClientRect !== "function") {
+      return;
+    }
+    const rect = wx.getMenuButtonBoundingClientRect();
+    if (rect && rect.bottom) {
+      this.setData({ safeTop: rect.bottom + 10 });
+    }
   },
 
   onTitleInput(e) {
@@ -118,7 +64,6 @@ Page({
         this.setData({
           saving: false,
           content: "",
-          showAddForm: false,
         });
         wx.showToast({ title: "已保存", icon: "none" });
         this.loadDocs();
@@ -132,23 +77,11 @@ Page({
   loadDocs() {
     api.request({ url: "/api/xhaus/self-cognition" })
       .then((response) => {
-        const docs = ((response && response.data && response.data.documents) || []).slice(0, 30);
-        const memoryDocs = [];
-        const satelliteDocs = [];
-        docs.forEach((doc) => {
-          if (isSatelliteDocument(doc)) {
-            satelliteDocs.push(doc);
-          } else {
-            memoryDocs.push(doc);
-          }
-        });
         this.setData({
-          docs,
-          memoryDocs: memoryDocs.map(decorateDocument),
-          satelliteDocs: satelliteDocs.map(decorateDocument),
+          docs: ((response && response.data && response.data.documents) || []).slice(0, 20),
         });
       })
-      .catch(() => this.setData({ docs: [], memoryDocs: [], satelliteDocs: [] }));
+      .catch(() => this.setData({ docs: [] }));
   },
 
   formatSatelliteStatus(data) {
@@ -165,16 +98,69 @@ Page({
           satelliteStatus: this.formatSatelliteStatus(data),
           satelliteRunning: !!data.running,
         });
-        if (data.status === "completed") {
+        const terminal = ["proposal_ready", "applied", "rejected", "no_changes", "error"];
+        if (terminal.includes(data.status)) {
           this.stopSatellitePolling();
-          this.loadDocs();
+          this.loadProposal();
         }
-        if (data.status === "error") {
-          this.stopSatellitePolling();
+        if (data.status === "applied") {
+          this.loadDocs();
         }
         return data;
       })
       .catch(() => this.setData({ satelliteStatus: "Satellite 不可用" }));
+  },
+
+  loadProposal() {
+    return api.request({ url: "/api/xhaus/satellite/proposal" })
+      .then((response) => {
+        const proposal = response && response.data && response.data.proposal;
+        const lifecycle = proposal && proposal.lifecycle;
+        const spec = (lifecycle && lifecycle.skill_spec) || {};
+        const evaluation = (lifecycle && lifecycle.evaluation_summary) || {};
+        const evaluationScore = evaluation.score || evaluation;
+        const shadow = (lifecycle && lifecycle.shadow_summary) || {};
+        const cognition = lifecycle && lifecycle.cognition_proposal;
+        const cognitionItems = Array.isArray(cognition) ? cognition : ((cognition && cognition.proposals) || []);
+        this.setData({
+          proposal: proposal ? {
+            runId: proposal.run_id,
+            name: spec.display_name || spec.name || (lifecycle.forge_summary && lifecycle.forge_summary.skill_name) || (cognitionItems.length ? "认知文档更新" : "待命名 Skill"),
+            purpose: spec.problem || spec.rationale || (lifecycle.capability_decision && lifecycle.capability_decision.reason) || "根据近期历史沉淀可复用能力",
+            evaluationText: spec.name
+              ? `Evaluation ${evaluationScore.final_score != null ? evaluationScore.final_score : "-"} · ${evaluationScore.allowed_for_shadow === false ? "未通过" : "已通过"}`
+              : "本提案不包含 Skill 变更",
+            shadowText: spec.name
+              ? `Shadow ${shadow.success === false ? "未通过" : "已通过"}${shadow.success_rate != null ? ` · ${(Number(shadow.success_rate) * 100).toFixed(0)}%` : ""}`
+              : "无需 Shadow 验证",
+            cognitionText: cognitionItems.length ? `包含 ${cognitionItems.length} 项认知文档建议` : "无认知文档变更",
+          } : null,
+        });
+      })
+      .catch(() => this.setData({ proposal: null }));
+  },
+
+  applyProposal() {
+    if (!this.data.proposal || this.data.satelliteActioning) return;
+    this.setData({ satelliteActioning: true });
+    api.request({ url: "/api/xhaus/satellite/apply", method: "POST", data: { run_id: this.data.proposal.runId } })
+      .then(() => {
+        this.setData({ satelliteActioning: false, proposal: null, satelliteStatus: "建议已应用并生效" });
+        this.loadDocs();
+        wx.showToast({ title: "已应用", icon: "none" });
+      })
+      .catch(() => { this.setData({ satelliteActioning: false }); wx.showToast({ title: "应用失败", icon: "none" }); });
+  },
+
+  rejectProposal() {
+    if (!this.data.proposal || this.data.satelliteActioning) return;
+    this.setData({ satelliteActioning: true });
+    api.request({ url: "/api/xhaus/satellite/reject", method: "POST", data: { run_id: this.data.proposal.runId } })
+      .then(() => {
+        this.setData({ satelliteActioning: false, proposal: null, satelliteStatus: "建议已拒绝，现有内容未改变" });
+        wx.showToast({ title: "已拒绝", icon: "none" });
+      })
+      .catch(() => { this.setData({ satelliteActioning: false }); wx.showToast({ title: "拒绝失败", icon: "none" }); });
   },
 
   startSatellitePolling() {

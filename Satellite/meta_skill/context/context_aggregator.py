@@ -107,6 +107,21 @@ def build_context_snapshot(
         confidence_fn=lambda item: item.confidence,
         max_items=max_items,
     )
+    direct_preferences = [
+        item
+        for item in preference_result.preferences
+        if str(getattr(item, "category", "")).lower() == "explicit_preference"
+    ]
+    if direct_preferences:
+        direct_keys = {" ".join(str(item.habit).lower().split()) for item in direct_preferences}
+        usage_habits = [
+            *direct_preferences,
+            *[
+                item
+                for item in usage_habits
+                if " ".join(str(item.habit).lower().split()) not in direct_keys
+            ],
+        ]
     tool_affinities = habit_result.tool_affinities[:max_items]
     recent_failures = _recent_failures(interactions, tools_by_interaction, max_items=max_items)
     low_confidence = [

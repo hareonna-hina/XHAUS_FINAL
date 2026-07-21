@@ -9,6 +9,7 @@ const state = {
   currentTaskId: "",
   currentGuiTaskId: "",
   chatSubmitting: false,
+  chatCancelling: false,
   lastSeq: 0,
   assistantIndex: -1,
   polling: null,
@@ -75,6 +76,7 @@ const WS_HISTORY_KEY = "xhaus_ws_history";
 const CONVERSATIONS_KEY = "xhaus_web_conversations";
 const CURRENT_CONVERSATION_KEY = "xhaus_web_current_conversation";
 const WINDOW_CONVERSATION_KEY = "xhaus_web_window_conversation";
+const CLOUD_CONVERSATION_SYNC_DELAY = 500;
 const BGM_ENABLED_KEY = "xhaus_bgm_enabled";
 const MODEL_SELECTION_KEY = "xhaus_chat_model";
 const GUI_MODEL_SELECTION_KEY = "xhaus_gui_model";
@@ -285,6 +287,7 @@ function isChatBusy() {
 
 function updateChatControls() {
   const busy = isChatBusy();
+  const hasCancellableTask = Boolean(state.currentTaskId || state.currentGuiTaskId);
   const input = $("#messageInput");
   const select = $("#modelSelect");
   const guiSelect = $("#guiModelSelect");
@@ -303,9 +306,16 @@ function updateChatControls() {
     guiTaskButton.disabled = busy || !state.selectedGuiModel;
   }
   if (send) {
-    send.disabled = busy;
-    send.classList.toggle("is-generating", busy);
-    send.setAttribute("aria-label", busy ? "正在生成回复" : "发送");
+    send.disabled = state.chatSubmitting || state.chatCancelling;
+    send.type = hasCancellableTask ? "button" : "submit";
+    send.classList.toggle("is-generating", hasCancellableTask);
+    send.classList.toggle("is-cancelling", state.chatCancelling);
+    const icon = send.querySelector("span");
+    if (icon) {
+      icon.textContent = hasCancellableTask ? "■" : "➤";
+    }
+    send.setAttribute("aria-label", state.chatCancelling ? "正在停止生成" : hasCancellableTask ? "停止生成" : "发送");
+    send.setAttribute("title", state.chatCancelling ? "正在停止生成" : hasCancellableTask ? "停止生成" : "发送");
   }
 }
 
@@ -539,6 +549,10 @@ async function showIdentityDialog() {
   saveIdentity(identity);
   localStorage.removeItem(SESSION_KEY);
   state.session = null;
+  state.conversations = [];
+  state.currentConversationId = "";
+  setWindowConversationId("");
+  await restoreAccountConversations({ migrateLocal: false });
   toast(`已恢复身份：${identity.bind_code}`);
 }
 
@@ -686,6 +700,65 @@ function persistConversation() {
   ];
   saveConversationStore();
   renderConversationHistory();
+  scheduleCloudConversationSync(conversation);
+}
+
+function hasConversationContent(conversation) {
+  return Boolean(conversation && Array.isArray(conversation.messages) && conversation.messages.some((message) => message && message.role === "user" && String(message.text || message.content || "").trim()));
+}
+
+function cloudConversationPayload(conversation) {
+  return { title: conversation.title || "Butler chat", custom_title: Boolean(conversation.customTitle), messages: (conversation.messages || []).map((message) => ({ role: message.role, text: String(message.text || message.content || "") })), created_at: conversation.createdAt || Date.now(), updated_at: conversation.updatedAt || Date.now() };
+}
+
+async function saveCloudConversation(conversation) {
+  if (!conversation || conversation.readOnly || !hasConversationContent(conversation) || !state.session?.token) return null;
+  const data = await api(`/api/xhaus/conversations/${encodeURIComponent(conversation.id)}`, { method: "PUT", body: JSON.stringify(cloudConversationPayload(conversation)) });
+  conversation.remote = true;
+  return data && data.conversation ? data.conversation : null;
+}
+
+function scheduleCloudConversationSync(conversation) {
+  if (!conversation || conversation.readOnly || !hasConversationContent(conversation) || !state.session?.token) return;
+  clearTimeout(scheduleCloudConversationSync.timer);
+  scheduleCloudConversationSync.timer = setTimeout(() => saveCloudConversation(conversation).catch(() => null), CLOUD_CONVERSATION_SYNC_DELAY);
+}
+
+function remoteConversationSummary(item) {
+  return { id: item.id, title: item.title || "Butler chat", customTitle: Boolean(item.custom_title), messages: [], fusion: null, session: null, createdAt: item.created_at || Date.now(), updatedAt: item.updated_at || Date.now(), messageCount: item.message_count || 0, remote: true, readOnly: Boolean(item.read_only), source: item.source || "cloud" };
+}
+
+async function loadCloudConversation(id, { activate = true } = {}) {
+  const summary = state.conversations.find((item) => item.id === id);
+  if (!summary || !summary.remote) return null;
+  state.currentConversationId = id;
+  setWindowConversationId(id);
+  await ensureSession(true);
+  const data = await api(`/api/xhaus/conversations/${encodeURIComponent(id)}`);
+  if (!data || !data.conversation) return null;
+  const conversation = Object.assign(remoteConversationSummary(data.conversation), { messages: (data.conversation.messages || []).map((message) => ({ role: message.role, text: message.text || "" })), session: state.session });
+  state.conversations = [conversation, ...state.conversations.filter((item) => item.id !== id)];
+  if (activate) hydrateConversation(conversation);
+  return conversation;
+}
+
+async function restoreAccountConversations({ migrateLocal = false } = {}) {
+  if (!state.session?.token) await ensureSession(true);
+  const local = migrateLocal ? state.conversations.slice() : [];
+  for (const conversation of local) await saveCloudConversation(conversation);
+  const data = await api("/api/xhaus/conversations");
+  const remote = Array.isArray(data && data.conversations) ? data.conversations.map(remoteConversationSummary) : [];
+  state.conversations = remote;
+  if (!remote.length) {
+    const fresh = newConversation();
+    state.conversations = [fresh];
+    hydrateConversation(fresh);
+    saveConversationStore();
+    return false;
+  }
+  await loadCloudConversation(remote[0].id);
+  saveConversationStore();
+  return true;
 }
 
 function updateConversationTitle() {
@@ -723,7 +796,7 @@ function renderConversationHistory() {
           return `<div class="history-item">
             <div class="history-main" data-id="${escapeHtml(item.id)}">
               <span class="history-title">${escapeHtml(item.title || "\u7ba1\u5bb6\u5bf9\u8bdd")}${active}</span>
-              <span class="history-meta">${escapeHtml(time)} \u00b7 ${(item.messages || []).length} \u6761\u6d88\u606f</span>
+              <span class="history-meta">${escapeHtml(time)} \u00b7 ${item.messageCount || (item.messages || []).length} \u6761\u6d88\u606f</span>
             </div>
             <button class="small-button danger history-delete" type="button" data-id="${escapeHtml(item.id)}" data-title="${escapeHtml(item.title || "\u7ba1\u5bb6\u5bf9\u8bdd")}">\u5220\u9664</button>
           </div>`;
@@ -731,7 +804,7 @@ function renderConversationHistory() {
         .join("")
     : '<div class="doc-item is-empty">\u6682\u65e0\u5386\u53f2\u5bf9\u8bdd</div>';
   root.querySelectorAll(".history-main").forEach((item) => {
-    item.addEventListener("click", () => switchConversation(item.dataset.id));
+    item.addEventListener("click", () => switchConversation(item.dataset.id).catch((err) => toast(readableError(err, "History load failed"))));
   });
   root.querySelectorAll(".history-delete").forEach((button) => {
     button.addEventListener("click", () => deleteConversation(button.dataset.id, button.dataset.title));
@@ -5164,6 +5237,9 @@ function personaChoiceMatchesAgent(choice, agent = state.activeAgent) {
   if (!choice || choice.kind === "custom") {
     return false;
   }
+  const rawAgentId = String((agent && (agent.id || agent.value)) || "").replace(/^custom:/, "").trim().toLowerCase();
+  const rawAgentLabel = String((agent && (agent.label || agent.name)) || "").trim().toLowerCase();
+  const rawChoiceValue = String(choice.value || "").replace(/^custom:/, "").trim().toLowerCase();
   const agentId = normalizePersonaText(String((agent && (agent.id || agent.value)) || "").replace(/^custom:/, ""));
   const agentLabel = normalizePersonaText((agent && (agent.label || agent.name)) || "");
   const choiceLabel = normalizePersonaText(choice.label);
@@ -5172,7 +5248,13 @@ function personaChoiceMatchesAgent(choice, agent = state.activeAgent) {
     return false;
   }
   if (choice.kind === "custom_profile") {
+    // Isolated agents are stored as "<profile-id>_<user-suffix>". Match that
+    // stable prefix as well, otherwise a runtime refresh loses the avatar.
+    const matchesIsolatedProfileId = (candidate) =>
+      !!rawChoiceValue && (candidate === rawChoiceValue || candidate.startsWith(`${rawChoiceValue}_`));
     return (
+      matchesIsolatedProfileId(rawAgentId) ||
+      matchesIsolatedProfileId(rawAgentLabel) ||
       (!!choiceValue && (agentId === choiceValue || agentLabel === choiceValue)) ||
       (!!choiceLabel && agentLabel === choiceLabel)
     );
@@ -5541,7 +5623,7 @@ async function saveProfileAvatarIfNeeded(draft) {
   if (draft.avatarRemove) {
     return api(`/api/xhaus/custom-profiles/${encodeURIComponent(draft.id)}/avatar`, {
       method: "PUT",
-      body: JSON.stringify({ remove: true }),
+      body: JSON.stringify({ remove: true, include_choices: false }),
     });
   }
   if (!state.avatarCrop || !state.avatarCrop.dirty) {
@@ -5553,7 +5635,7 @@ async function saveProfileAvatarIfNeeded(draft) {
   }
   return api(`/api/xhaus/custom-profiles/${encodeURIComponent(draft.id)}/avatar`, {
     method: "PUT",
-    body: JSON.stringify({ avatar_data_url: avatarDataUrl }),
+    body: JSON.stringify({ avatar_data_url: avatarDataUrl, include_choices: false }),
   });
 }
 
@@ -5947,14 +6029,14 @@ async function ensureSession(forceNew = false) {
 
   let data = null;
   try {
-    data = await api("/api/xhaus/web-session", { method: "POST", body: "{}", skipAuthInit: true });
+    data = await api("/api/xhaus/web-session", { method: "POST", body: JSON.stringify({ conversation_id: conversation ? conversation.id : "" }), skipAuthInit: true });
   } catch (err) {
     if (!isIdentityProofError(err)) {
       throw err;
     }
     clearStoredIdentity();
     await ensureIdentity();
-    data = await api("/api/xhaus/web-session", { method: "POST", body: "{}", skipAuthInit: true });
+    data = await api("/api/xhaus/web-session", { method: "POST", body: JSON.stringify({ conversation_id: conversation ? conversation.id : "" }), skipAuthInit: true });
   }
   const session = {
     user_id: data.user_id,
@@ -5988,7 +6070,7 @@ function startNewConversation() {
   $("#messageInput").focus();
 }
 
-function switchConversation(id) {
+async function switchConversation(id) {
   if (state.currentTaskId) {
     toast("当前回复还没结束，稍后再切换对话");
     return;
@@ -5998,11 +6080,14 @@ function switchConversation(id) {
     return;
   }
   persistConversation();
-  hydrateConversation(conversation);
+  if (conversation.remote) {
+    await loadCloudConversation(id);
+  } else {
+    hydrateConversation(conversation);
+    await ensureSession(false);
+  }
   $("#conversationHistory").hidden = true;
-  ensureSession(false)
-    .then(() => loadFusionArtifact({ autoOpen: false }))
-    .catch(() => null);
+  loadFusionArtifact({ autoOpen: false }).catch(() => null);
 }
 
 function deleteConversation(id, title) {
@@ -6019,6 +6104,7 @@ function deleteConversation(id, title) {
     return;
   }
   const wasCurrent = id === state.currentConversationId;
+  if (target.remote && !target.readOnly) api(`/api/xhaus/conversations/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
   state.conversations = state.conversations.filter((item) => item.id !== id);
   localStorage.removeItem(SESSION_KEY);
   if (!state.conversations.length || wasCurrent) {
@@ -6147,7 +6233,9 @@ async function restartXhausForProfileSelection(profile) {
   }
   state.pendingPersonaValue = `custom:${profile.id}`;
   state.pendingPersonaSentKey = "";
-  await fetchPresetChoices();
+  if (!(state.personaChoices || []).some((choice) => choice.value === state.pendingPersonaValue)) {
+    await fetchPresetChoices();
+  }
   await stopXhaus().catch(() => null);
   await sleep(700);
   await activateXhaus();
@@ -6283,7 +6371,7 @@ async function fetchPresetChoices() {
 
 function personaChoicesSignature(choices) {
   return (choices || [])
-    .map((choice) => `${choice.index}:${choice.kind || ""}:${choice.value || ""}:${choice.label || ""}:${choice.avatar_updated_at || ""}:${choice.avatar_data_url ? "avatar" : ""}:${choice.tagline || ""}:${choice.pending_text || ""}`)
+    .map((choice) => `${choice.index}:${choice.kind || ""}:${choice.value || ""}:${choice.label || ""}:${choice.avatar_updated_at || ""}:${choice.tagline || ""}:${choice.pending_text || ""}`)
     .join("|");
 }
 
@@ -6293,12 +6381,15 @@ async function refreshPersonaChoicesIfChanged() {
   }
   state.personaRefreshInFlight = true;
   try {
-    const data = await api("/api/xhaus/presets");
-    const choices = data.choices || [];
-    const signature = personaChoicesSignature(choices);
+    // Runtime polling only needs metadata. Fetch image data again only when a
+    // profile actually changed, rather than re-sending every custom avatar.
+    const summary = await api("/api/xhaus/presets?summary=1");
+    const signature = personaChoicesSignature(summary.choices || []);
     if (signature !== state.personaChoicesSignature) {
+      const data = await api("/api/xhaus/presets");
+      const choices = data.choices || [];
       state.personaChoices = choices;
-      state.personaChoicesSignature = signature;
+      state.personaChoicesSignature = personaChoicesSignature(choices);
       renderPersonaChoices();
     }
   } catch (err) {
@@ -6385,6 +6476,34 @@ function customProfileIdForChoice(choice) {
     return "";
   }
   return String(choice.value || "").replace(/^custom:/, "").trim();
+}
+
+function syncCustomProfileChoice(profile) {
+  const id = String((profile && profile.id) || "").trim();
+  if (!id) {
+    return;
+  }
+  const value = `custom:${id}`;
+  const choices = Array.isArray(state.personaChoices) ? state.personaChoices.slice() : [];
+  const existingIndex = choices.findIndex((choice) => choice && choice.value === value);
+  const existing = existingIndex >= 0 ? choices[existingIndex] : {};
+  const choice = Object.assign({}, existing, {
+    value,
+    label: profile.label || existing.label || id,
+    kind: "custom_profile",
+    avatar_data_url: profile.avatar_data_url || existing.avatar_data_url || "",
+    avatar_updated_at: profile.avatar_updated_at || existing.avatar_updated_at || "",
+    tagline: profile.tagline || existing.tagline || "",
+    pending_text: profile.pending_text || existing.pending_text || "",
+  });
+  if (existingIndex >= 0) {
+    choices[existingIndex] = choice;
+  } else {
+    const createIndex = choices.findIndex((item) => item && item.kind === "custom");
+    choices.splice(createIndex >= 0 ? createIndex : choices.length, 0, choice);
+  }
+  state.personaChoices = choices.map((item, index) => Object.assign({}, item, { index: index + 1 }));
+  state.personaChoicesSignature = personaChoicesSignature(state.personaChoices);
 }
 
 function activeCustomProfile() {
@@ -6603,8 +6722,9 @@ async function saveProfileDocStep(draft, file, content) {
   }
   const data = await api(`/api/xhaus/custom-profiles/${encodeURIComponent(draft.id)}/docs/${encodeURIComponent(file)}`, {
     method: "PUT",
-    body: JSON.stringify({ content }),
+    body: JSON.stringify({ content, include_profile: false }),
   });
+  draft.docs[file] = content;
   if (data.profile && data.profile.docs) {
     draft.docs = data.profile.docs;
   }
@@ -6638,11 +6758,14 @@ async function openCustomPersonaEditor(profileId = "") {
           label,
           docs: data.docs || {},
           force: false,
+          include_choices: false,
         }),
       });
-      state.personaChoices = data.choices || state.personaChoices;
-      state.personaChoicesSignature = personaChoicesSignature(state.personaChoices);
-      renderPersonaChoices();
+      if (Array.isArray(data.choices)) {
+        state.personaChoices = data.choices;
+        state.personaChoicesSignature = personaChoicesSignature(state.personaChoices);
+        renderPersonaChoices();
+      }
       data = data.profile || {};
     }
     const docs = Object.assign({}, data.docs || {});
@@ -6693,7 +6816,8 @@ async function saveCustomPersonaEditor() {
   }
 
   const profile = { id: draft.id, label: draft.label };
-  const shouldRestart = draft.isNew || (state.currentPrompt && state.currentPrompt.type === "custom_profile_name");
+  const isNewProfile = draft.isNew;
+  const shouldRestart = state.currentPrompt && state.currentPrompt.type === "custom_profile_name";
   draft.tagline = ($("#profileTaglineInput") && $("#profileTaglineInput").value.trim()) || customProfileDefaultTagline();
   draft.pending_text = ($("#profilePendingTextInput") && $("#profilePendingTextInput").value.trim()) || customProfileDefaultPendingText(draft.label);
   try {
@@ -6701,11 +6825,14 @@ async function saveCustomPersonaEditor() {
       method: "PUT",
       body: JSON.stringify({
         label: draft.label,
-        docs: draft.docs,
         tagline: draft.tagline,
         pending_text: draft.pending_text,
+        include_choices: false,
       }),
     });
+    if (profileResult.profile) {
+      syncCustomProfileChoice(profileResult.profile);
+    }
     if (profileResult.choices) {
       state.personaChoices = profileResult.choices;
       state.personaChoicesSignature = personaChoicesSignature(state.personaChoices);
@@ -6718,6 +6845,7 @@ async function saveCustomPersonaEditor() {
     const avatarResult = await saveProfileAvatarIfNeeded(draft);
     if (avatarResult && avatarResult.profile) {
       draft.avatar_data_url = avatarResult.profile.avatar_data_url || "";
+      syncCustomProfileChoice(avatarResult.profile);
       if (avatarResult.choices) {
         state.personaChoices = avatarResult.choices;
         state.personaChoicesSignature = personaChoicesSignature(state.personaChoices);
@@ -6729,10 +6857,16 @@ async function saveCustomPersonaEditor() {
   }
   state.profileDraft = null;
   closeEditor();
-  await fetchPresetChoices();
+  renderPersonaChoices();
   if (shouldRestart) {
     await restartXhausForProfileSelection(profile);
     return;
+  }
+  if (isNewProfile) {
+    const createdChoice = (state.personaChoices || []).find((choice) => choice.value === `custom:${profile.id}`);
+    if (createdChoice && await switchPersonaChoice(createdChoice)) {
+      return;
+    }
   }
   toast("\u81ea\u5b9a\u4e49\u4eba\u8bbe\u5df2\u4fdd\u5b58");
 }
@@ -6984,6 +7118,66 @@ async function pollTask() {
       await ensureSession(true).catch(() => null);
     }
     failAssistant(readableError(err, "轮询失败"));
+  }
+}
+
+async function stopCurrentGeneration() {
+  const chatTaskId = state.currentTaskId;
+  const guiTaskId = state.currentGuiTaskId;
+  if (state.chatCancelling || (!chatTaskId && !guiTaskId)) {
+    return;
+  }
+  const session = state.session;
+  if (!session || !session.token) {
+    toast("当前会话不可用，无法停止生成");
+    return;
+  }
+
+  state.chatCancelling = true;
+  updateChatControls();
+  try {
+    const headers = {
+      Authorization: `Bearer ${session.token}`,
+      "x-user-id": session.user_id,
+      "x-session-id": session.session_id,
+    };
+    if (chatTaskId) {
+      await api("/api/chat/cancel", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ task_id: chatTaskId }),
+      });
+    } else {
+      await api(`/api/gui/tasks/${encodeURIComponent(guiTaskId)}/cancel`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ task_id: guiTaskId }),
+      });
+    }
+
+    if (state.polling) {
+      clearTimeout(state.polling);
+      state.polling = null;
+    }
+    if (state.assistantIndex >= 0) {
+      const message = state.messages[state.assistantIndex];
+      const note = "*已停止生成。*";
+      if (message && !String(message.text || "").includes(note)) {
+        message.text = message.text ? `${message.text}\n\n${note}` : note;
+      }
+    }
+    if (chatTaskId === state.currentTaskId) state.currentTaskId = "";
+    if (guiTaskId === state.currentGuiTaskId) state.currentGuiTaskId = "";
+    state.chatSubmitting = false;
+    state.assistantIndex = -1;
+    renderMessages();
+    persistConversation();
+    toast("已停止生成");
+  } catch (err) {
+    toast(readableError(err, "停止生成失败"));
+  } finally {
+    state.chatCancelling = false;
+    updateChatControls();
   }
 }
 
@@ -7251,6 +7445,24 @@ function satelliteReportPhase(data) {
   return "idle";
 }
 
+function satelliteReportMessage(data, phase, messages) {
+  const fallback = messages[phase] || messages.idle;
+  if (phase !== "pending") {
+    return fallback;
+  }
+  const content = String(data && data.report && data.report.content || "").trim();
+  if (!content) {
+    return fallback;
+  }
+  const lineBreak = String.fromCharCode(10);
+  const lines = content.split(lineBreak);
+  if (lines[0] && lines[0].startsWith("# ")) {
+    lines.shift();
+  }
+  const report = lines.join(lineBreak).trim();
+  return report || fallback;
+}
+
 function renderSatelliteChange(change, index) {
   if (change.kind === "skill") {
     const verb = change.action === "update" ? "更新 Skill" : "装载 Skill";
@@ -7310,7 +7522,7 @@ function renderSatelliteReport() {
   const expandedView = isSatelliteExpandedView();
 
   if (message) {
-    message.textContent = messages[phase] || messages.idle;
+    message.textContent = satelliteReportMessage(data, phase, messages);
     message.dataset.phase = phase;
     message.hidden = !expandedView;
   }
@@ -7709,12 +7921,18 @@ async function acceptSatelliteProposal() {
   try {
     const data = await api("/api/xhaus/satellite/apply", { method: "POST", body: "{}" });
     state.satelliteStatus = data;
-    if (data.status === "applied" || data.status === "applied_with_relink_warning") {
+    if (["applied", "applied_with_relink_warning", "no_changes"].includes(data.status)) {
       state.satelliteDecisionPending = false;
       const status = $("#satelliteStatus");
       if (status) status.textContent = formatSatelliteStatus(data);
       renderSatelliteReport();
-      toast(data.status === "applied" ? "修改完成" : "修改完成，Skill 同步有一项警告");
+      toast(
+        data.status === "applied"
+          ? "\u4fee\u6539\u5b8c\u6210"
+          : data.status === "no_changes"
+            ? "\u65e0\u9700\u4fee\u6539\uff0c\u73b0\u6709\u8ba4\u77e5\u5df2\u5305\u542b\u672c\u8f6e\u5185\u5bb9"
+            : "\u4fee\u6539\u5b8c\u6210\uff0cSkill \u540c\u6b65\u6709\u4e00\u9879\u8b66\u544a",
+      );
       Promise.allSettled([loadSkillList(), loadCognitionDocs()]);
     } else {
       toast(data.last_message || "暂时无法采用这份修改");
@@ -7806,7 +8024,7 @@ function renderSatelliteReportOverlay() {
   const busy = state.satelliteRunPending || state.satelliteDecisionPending || phase === "running";
 
   if (message) {
-    message.textContent = messages[phase] || messages.idle;
+    message.textContent = satelliteReportMessage(data, phase, messages);
     message.dataset.phase = phase;
   }
   if (changesRoot) {
@@ -7963,6 +8181,7 @@ async function launchApp() {
   initConversations();
 
   await ensureSession(false).catch((err) => toast(readableError(err, "会话创建失败")));
+  await restoreAccountConversations({ migrateLocal: true }).catch((err) => toast(readableError(err, "History load failed")));
   await Promise.allSettled([loadModelCatalog(), loadGuiModelCatalog(), fetchPresetChoices(), loadSkillList(), loadCognitionDocs(), loadSatelliteStatus(), loadFusionArtifact({ autoOpen: false })]);
   await Promise.allSettled([activateXhaus(), checkOpenClaw()]);
 
@@ -7989,6 +8208,16 @@ function bindEvents() {
     input.value = "";
     sendMessage(text);
   });
+  const sendButton = document.querySelector("#chatForm .send-button");
+  if (sendButton) {
+    sendButton.addEventListener("click", (event) => {
+      if (!state.currentTaskId && !state.currentGuiTaskId) {
+        return;
+      }
+      event.preventDefault();
+      stopCurrentGeneration();
+    });
+  }
   $("#modelSelect").addEventListener("change", (event) => {
     if (isChatBusy()) {
       event.target.value = state.selectedModel;

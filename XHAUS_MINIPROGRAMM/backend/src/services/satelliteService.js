@@ -1,15 +1,26 @@
 const fs = require("fs");
+const crypto = require("crypto");
 const os = require("os");
 const path = require("path");
 const { execFileSync, spawn } = require("child_process");
 const historyArchive = require("./historyArchiveService");
 const identityService = require("./identityService");
+const {
+  readJsonStrict,
+  safeSkillName,
+  safeSkillVersion,
+  validateRegistryPackage,
+} = require("./satellitePackage");
+const {
+  resolveSatelliteRuntime,
+  validateSatelliteRuntime,
+} = require("./satelliteRuntime");
 
 const BACKEND_ROOT = path.resolve(__dirname, "..", "..");
 const WORKSPACE_ROOT = path.resolve(BACKEND_ROOT, "..", "..");
 const XHAUS_ROOT = process.env.XHAUS_ROOT ? path.resolve(process.env.XHAUS_ROOT) : path.join(WORKSPACE_ROOT, "XHAUS");
 const SATELLITE_SOURCE = process.env.SATELLITE_ROOT ? path.resolve(process.env.SATELLITE_ROOT) : path.join(WORKSPACE_ROOT, "Satellite");
-const SATELLITE_MAIN = path.join(SATELLITE_SOURCE, "meta_skill", "main_satellite.py");
+const SATELLITE_RUNTIME = resolveSatelliteRuntime(SATELLITE_SOURCE);
 const RUNTIME_ROOT = path.join(XHAUS_ROOT, "runtime", "satellite");
 const STATE_FILE = path.join(RUNTIME_ROOT, "state.json");
 const STAGING_DIR = path.join(RUNTIME_ROOT, "staging");
@@ -30,7 +41,7 @@ const WINDOWS_ENV_NAMES = [
   "OPENCLAW_GATEWAY_TOKEN",
 ];
 
-let running = false;
+const runningUsers = new Set();
 let schedulerStarted = false;
 
 function homeDir() {
@@ -43,6 +54,7 @@ function userSkillsRoot() {
 
 function userPaths(userId) {
   if (!identityService.safeUserId(userId)) {
+    const proposalRoot = path.join(RUNTIME_ROOT, "proposal");
     return {
       runtimeRoot: RUNTIME_ROOT,
       stateFile: STATE_FILE,
@@ -52,6 +64,12 @@ function userPaths(userId) {
       identityTarget: IDENTITY_TARGET,
       skillsRoot: userSkillsRoot(),
       memoryRoot: historyArchive.MEMORY_ROOT,
+      proposalRoot,
+      proposalRecord: path.join(RUNTIME_ROOT, "proposal.json"),
+      proposalRegistry: path.join(proposalRoot, "registry"),
+      resultFile: path.join(proposalRoot, "result.json"),
+      durableRegistry: path.join(RUNTIME_ROOT, "registry"),
+      databasePath: path.join(RUNTIME_ROOT, "data", "satellite_memory.db"),
     };
   }
   const selfCognitionDir = identityService.userPath(userId, "self_cognition");
@@ -59,7 +77,13 @@ function userPaths(userId) {
   return {
     runtimeRoot,
     stateFile: path.join(runtimeRoot, "state.json"),
-    stagingDir: path.join(runtimeRoot, "staging"),
+    stagingDir: path.join(runtimeRoot, "proposal", "staging"),
+    proposalRoot: path.join(runtimeRoot, "proposal"),
+    proposalRecord: path.join(runtimeRoot, "proposal.json"),
+    proposalRegistry: path.join(runtimeRoot, "proposal", "registry"),
+    resultFile: path.join(runtimeRoot, "proposal", "result.json"),
+    durableRegistry: path.join(runtimeRoot, "registry"),
+    databasePath: path.join(runtimeRoot, "data", "satellite_memory.db"),
     selfCognitionDir,
     reportFile: path.join(selfCognitionDir, "Satellite-自动进化报告.md"),
     identityTarget: path.join(selfCognitionDir, "Satellite-identity.md"),
@@ -146,7 +170,7 @@ function writeState(patch, userId = "") {
   fs.mkdirSync(paths.runtimeRoot, { recursive: true });
   const next = Object.assign({}, readState(userId), patch, {
     installed: fs.existsSync(path.join(satelliteInstallDir(), "SKILL.md")),
-    running,
+    running: runningUsers.has(identityService.safeUserId(userId) || "__global__"),
     interval_ms: DEFAULT_INTERVAL_MS,
     retention_days: historyArchive.RETENTION_DAYS,
     updated_at: new Date().toISOString(),
@@ -244,16 +268,26 @@ async function ensureSatelliteInstalled() {
   return { ok: result.ok, skipped: false, result, state };
 }
 
-async function relinkAgentSkills() {
+async function relinkAgentSkills(extraRoots = []) {
   const code = [
+    "import json, os",
     "from xhaus.core.openclaw_agent import list_openclaw_agents",
     "from xhaus.skills.workspace_link import link_skills_into_workspace",
+    "extra_roots = json.loads(os.environ.get('XHAUS_RELINK_EXTRA_ROOTS', '[]'))",
     "for agent in list_openclaw_agents():",
-    "    result = link_skills_into_workspace(agent.workspace)",
+    "    result = link_skills_into_workspace(agent.workspace, extra_roots=extra_roots)",
     "    print(f'{agent.id}: linked={len(result.linked)} warnings={len(result.warnings)} errors={len(result.errors)}')",
+    "    if result.errors:",
+    "        raise SystemExit(1)",
   ].join("\n");
-  return runProcess(PYTHON_BIN, ["-c", code], { cwd: XHAUS_ROOT, timeoutMs: 120000 });
+  return runProcess(PYTHON_BIN, ["-c", code], {
+    cwd: XHAUS_ROOT,
+    timeoutMs: 120000,
+    env: { XHAUS_RELINK_EXTRA_ROOTS: JSON.stringify(extraRoots.filter(Boolean)) },
+  });
 }
+
+let relinkAgentSkillsImpl = relinkAgentSkills;
 
 function summarizeOutput(stdout, stderr) {
   const text = `${stdout || ""}\n${stderr || ""}`;
@@ -327,10 +361,30 @@ function shouldSkipForInterval(force, userId = "") {
   return Date.now() - new Date(state.last_run_at).getTime() < DEFAULT_INTERVAL_MS;
 }
 
-async function runNow({ force = false, reason = "manual", userId = "" } = {}) {
-  const paths = userPaths(userId);
-  if (running) {
+async function runNow(options = {}) {
+  const userId = options.userId || "";
+  const lockId = identityService.safeUserId(userId) || "__global__";
+  if (runningUsers.has(lockId)) {
     return writeState({ status: "running", last_message: "Satellite 正在运行中" }, userId);
+  }
+  runningUsers.add(lockId);
+  let state;
+  try {
+    state = await runNowLocked(options);
+  } finally {
+    runningUsers.delete(lockId);
+  }
+  return writeState(state, userId);
+}
+
+async function runNowLocked({ force = false, reason = "manual", userId = "" } = {}) {
+  const paths = userPaths(userId);
+  if (readProposal(userId)) {
+    return writeState({
+      status: "proposal_ready",
+      last_message: "已有一份建议等待确认，请先应用或拒绝",
+      proposal_run_id: readProposal(userId).run_id,
+    }, userId);
   }
 
   await ensureSatelliteInstalled();
@@ -353,15 +407,17 @@ async function runNow({ force = false, reason = "manual", userId = "" } = {}) {
     }, userId);
   }
 
-  if (!fs.existsSync(SATELLITE_MAIN)) {
+  let runtime;
+  try {
+    runtime = validateSatelliteRuntime(SATELLITE_RUNTIME);
+  } catch (error) {
     return writeState({
       status: "error",
-      last_message: `未找到 Satellite 入口: ${SATELLITE_MAIN}`,
+      last_message: error.message,
       recent_turns: recentTurns,
     }, userId);
   }
 
-  running = true;
   writeState({
     status: "running",
     last_run_at: new Date().toISOString(),
@@ -370,52 +426,399 @@ async function runNow({ force = false, reason = "manual", userId = "" } = {}) {
     recent_turns: recentTurns,
   }, userId);
 
-  const beforeSkills = listSkillNames(userId);
+  fs.rmSync(paths.proposalRoot, { recursive: true, force: true });
+  fs.mkdirSync(paths.proposalRoot, { recursive: true });
+  const runId = `mini-${Date.now()}`;
   const result = await runProcess(
     PYTHON_BIN,
     [
-      SATELLITE_MAIN,
+      runtime.script,
+      ...runtime.prefixArgs,
+      "--run-id",
+      runId,
       "--hours",
       String(TWO_WEEKS_HOURS),
       "--memory",
       paths.memoryRoot,
+      "--db",
+      paths.databasePath,
       "--staging",
       paths.stagingDir,
       "--skills-dir",
       paths.skillsRoot,
       "--identity",
       paths.identityTarget,
+      "--registry-dir",
+      paths.proposalRegistry,
+      "--result-file",
+      paths.resultFile,
+      "--proposal-only",
       "-v",
     ],
     {
-      cwd: path.dirname(SATELLITE_MAIN),
+      cwd: runtime.cwd,
       timeoutMs: Number(process.env.XHAUS_SATELLITE_TIMEOUT_MS || 10 * 60 * 1000),
-      input: "Y\n",
+      input: "",
     },
   );
-  const afterSkills = listSkillNames(userId);
-  const relink = result.ok ? await relinkAgentSkills() : null;
-  const report = result.ok ? appendReport({ result, beforeSkills, afterSkills, userId }) : null;
-  running = false;
-
+  let lifecycle = null;
+  try { lifecycle = JSON.parse(fs.readFileSync(paths.resultFile, "utf8")); } catch (err) { lifecycle = null; }
+  const schemaMajor = Number(String(lifecycle?.schema_version || "").replace(/^v/i, "").split(".")[0]);
+  const validResult = lifecycle && schemaMajor === 1 && lifecycle.run_id === runId && typeof lifecycle.terminal_state === "string";
+  const terminal = validResult ? lifecycle.terminal_state : "failed";
+  const status = terminal === "proposal_ready" ? "proposal_ready" : ["no_action", "user_rejected"].includes(terminal) ? "no_changes" : "error";
+  if (status === "proposal_ready") {
+    atomicWriteJson(paths.proposalRecord, { status, run_id: runId, lifecycle, proposal_root: paths.proposalRoot, registry_dir: paths.proposalRegistry });
+  }
   return writeState({
-    status: result.ok ? "completed" : "error",
-    last_success_at: result.ok ? new Date().toISOString() : readState(userId).last_success_at,
-    last_message: result.ok ? summarizeOutput(result.stdout, result.stderr) : "Satellite 运行失败，请检查 LLM Key 或 OpenClaw Gateway",
+    status,
+    last_success_at: status !== "error" ? new Date().toISOString() : readState(userId).last_success_at,
+    last_message: status === "proposal_ready" ? "建议已生成，等待确认" : status === "no_changes" ? "本轮没有变化" : "Satellite 运行失败",
     last_stdout: result.stdout.slice(-4000),
-    last_stderr: `${result.stderr || ""}${relink && !relink.ok ? `\n[relink]\n${relink.stderr}` : ""}`.slice(-4000),
-    last_relink_stdout: relink ? relink.stdout.slice(-2000) : "",
+    last_stderr: String(result.stderr || "").slice(-4000),
     last_code: result.code,
     recent_turns: recentTurns,
-    report_path: report ? report.report_path : paths.reportFile,
-    new_skills: report ? report.new_skills : [],
+    report_path: paths.reportFile,
+    proposal_run_id: status === "proposal_ready" ? runId : null,
   }, userId);
+}
+
+function readProposal(userId = "") {
+  const paths = userPaths(userId);
+  try {
+    const proposal = JSON.parse(fs.readFileSync(paths.proposalRecord, "utf8"));
+    return proposal && proposal.status === "proposal_ready" ? proposal : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function assertContained(root, target) {
+  const base = path.resolve(root);
+  const resolved = path.resolve(String(target || ""));
+  if (resolved !== base && !resolved.startsWith(base + path.sep)) {
+    const error = new Error("proposal_path_outside_root");
+    error.code = "invalid_proposal";
+    throw error;
+  }
+  return resolved;
+}
+
+function isContained(root, target) {
+  const base = path.resolve(root);
+  const resolved = path.resolve(String(target || ""));
+  return resolved === base || resolved.startsWith(`${base}${path.sep}`);
+}
+
+function copyTree(source, target) {
+  fs.mkdirSync(target, { recursive: true });
+  for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+    const src = path.join(source, entry.name);
+    const dst = path.join(target, entry.name);
+    if (entry.isDirectory()) copyTree(src, dst);
+    else if (entry.isFile()) fs.copyFileSync(src, dst);
+  }
+}
+
+function atomicWriteJson(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temp = `${file}.tmp-${process.pid}-${crypto.randomUUID()}`;
+  fs.writeFileSync(temp, JSON.stringify(value, null, 2), "utf8");
+  fs.renameSync(temp, file);
+}
+
+function proposalEntry(proposal, paths) {
+  const spec = proposal.lifecycle.skill_spec || {};
+  const rawName = String(spec.name || proposal.lifecycle.forge_summary?.skill_name || "");
+  const version = String(proposal.lifecycle.registry_version || spec.version || "");
+  if (!rawName && !version) return null;
+  const name = safeSkillName(rawName);
+  if (!name) throw Object.assign(new Error("proposal_skill_name_invalid"), { code: "invalid_proposal" });
+  if (!safeSkillVersion(version)) throw Object.assign(new Error("proposal_skill_version_invalid"), { code: "invalid_proposal" });
+  const registryDir = assertContained(paths.proposalRoot, proposal.registry_dir);
+  const registry = readJsonStrict(path.join(registryDir, "registry.json"), "proposal_registry");
+  const entry = registry.skills?.[name]?.[version];
+  if (!name || !version || !entry) throw Object.assign(new Error("proposal_registry_entry_not_found"), { code: "invalid_proposal" });
+  return Object.assign(validateRegistryPackage({ registryRoot: registryDir, skillName: name, version, entry }), {
+    registryRoot: registryDir,
+  });
+}
+
+function publishSkill(source, name, paths) {
+  if (!safeSkillName(name)) throw Object.assign(new Error("proposal_skill_name_invalid"), { code: "invalid_proposal" });
+  const target = path.join(paths.skillsRoot, name);
+  assertContained(paths.skillsRoot, target);
+  const transactionId = crypto.randomUUID();
+  const temp = path.join(paths.skillsRoot, `.${name}.satellite-${transactionId}`);
+  const backup = path.join(paths.runtimeRoot, "backups", transactionId, "skills", name);
+  fs.mkdirSync(paths.skillsRoot, { recursive: true });
+  try {
+    copyTree(source, temp);
+    if (!fs.existsSync(path.join(temp, "SKILL.md"))) throw new Error("invalid_published_skill");
+  } catch (error) {
+    fs.rmSync(temp, { recursive: true, force: true });
+    throw error;
+  }
+  let backedUp = false;
+  try {
+    if (fs.existsSync(target)) {
+      fs.mkdirSync(path.dirname(backup), { recursive: true });
+      fs.renameSync(target, backup);
+      backedUp = true;
+    }
+    fs.renameSync(temp, target);
+  } catch (err) {
+    fs.rmSync(temp, { recursive: true, force: true });
+    fs.rmSync(target, { recursive: true, force: true });
+    if (backedUp && fs.existsSync(backup)) fs.renameSync(backup, target);
+    throw err;
+  }
+  return { target, backup: backedUp ? backup : "", name };
+}
+
+function syncRegistry(item, paths) {
+  if (!item) return null;
+  const transactionId = crypto.randomUUID();
+  const targetRoot = paths.durableRegistry;
+  const registryFile = path.join(paths.durableRegistry, "registry.json");
+  let durable = { schema_version: 1, skills: {}, events: [] };
+  if (fs.existsSync(registryFile)) {
+    durable = readJsonStrict(registryFile, "durable_registry");
+    if (!durable.skills || typeof durable.skills !== "object" || Array.isArray(durable.skills) || !Array.isArray(durable.events)) {
+      throw Object.assign(new Error("durable_registry_shape_invalid"), { code: "invalid_registry" });
+    }
+  }
+  durable.skills ||= {};
+  durable.events ||= [];
+  const tempRoot = `${targetRoot}.tmp-${process.pid}-${transactionId}`;
+  const previousRoot = `${targetRoot}.previous-${process.pid}-${transactionId}`;
+  fs.rmSync(tempRoot, { recursive: true, force: true });
+  if (fs.existsSync(targetRoot)) copyTree(targetRoot, tempRoot);
+
+  // Carry the complete proposal Registry forward so imported runtime
+  // baselines are not lost when the selected proposal is applied.
+  const sourceRegistry = readJsonStrict(path.join(item.registryRoot, "registry.json"), "proposal_registry");
+  if (!sourceRegistry.skills || typeof sourceRegistry.skills !== "object" || Array.isArray(sourceRegistry.skills)) {
+    throw Object.assign(new Error("proposal_registry_shape_invalid"), { code: "invalid_proposal" });
+  }
+  for (const [skillName, versions] of Object.entries(sourceRegistry.skills)) {
+    if (!safeSkillName(skillName) || !versions || typeof versions !== "object" || Array.isArray(versions)) {
+      throw Object.assign(new Error("proposal_registry_entry_invalid"), { code: "invalid_proposal" });
+    }
+    durable.skills[skillName] ||= {};
+    for (const [version, entry] of Object.entries(versions)) {
+      if (!safeSkillVersion(version) || !entry || typeof entry !== "object") {
+        throw Object.assign(new Error("proposal_registry_version_invalid"), { code: "invalid_proposal" });
+      }
+      const declaredPackagePath = path.resolve(String(entry.package_path || ""));
+      const proposalRootResolved = path.resolve(item.registryRoot);
+      const inProposalLex = declaredPackagePath === proposalRootResolved || declaredPackagePath.startsWith(`${proposalRootResolved}${path.sep}`);
+      const allowedActivePath = path.resolve(paths.skillsRoot);
+      const inActiveLex = declaredPackagePath === allowedActivePath || declaredPackagePath.startsWith(`${allowedActivePath}${path.sep}`);
+      if (!inActiveLex && !inProposalLex) {
+        throw Object.assign(new Error("proposal_package_path_invalid"), { code: "invalid_proposal" });
+      }
+      const packagePath = declaredPackagePath;
+      const packageRealPath = fs.realpathSync(packagePath);
+      const inProposal = isContained(item.registryRoot, packageRealPath);
+      const inActive = isContained(allowedActivePath, packageRealPath);
+      if ((!inProposal && !inActive) || !fs.statSync(packageRealPath).isDirectory()) {
+        throw Object.assign(new Error("proposal_package_path_invalid"), { code: "invalid_proposal" });
+      }
+      if (inActive && entry.metadata?.imported && version === "0.0.0-imported") {
+        durable.skills[skillName][version] = Object.assign({}, entry, { package_path: packageRealPath });
+        continue;
+      }
+      const packageTarget = path.join(tempRoot, "packages", skillName, version);
+      assertContained(tempRoot, packageTarget);
+      fs.rmSync(packageTarget, { recursive: true, force: true });
+      copyTree(packageRealPath, packageTarget);
+      durable.skills[skillName][version] = Object.assign({}, entry, {
+        package_path: path.join(targetRoot, "packages", skillName, version),
+      });
+    }
+  }
+  const versions = durable.skills[item.name] ||= {};
+  for (const value of Object.values(versions)) if (value.status === "active") value.status = "disabled";
+  const packageTarget = path.join(tempRoot, "packages", item.name, item.version);
+  assertContained(tempRoot, packageTarget);
+  fs.rmSync(packageTarget, { recursive: true, force: true });
+  copyTree(item.packagePath, packageTarget);
+  const durablePackageTarget = path.join(targetRoot, "packages", item.name, item.version);
+  assertContained(targetRoot, durablePackageTarget);
+  versions[item.version] = Object.assign({}, item.entry, { status: "active", package_path: packageTarget, activated_at: new Date().toISOString() });
+  versions[item.version].package_path = durablePackageTarget;
+  durable.events.push({ event_type: "apply_proposal", timestamp: new Date().toISOString(), skill_name: item.name, version: item.version });
+  atomicWriteJson(path.join(tempRoot, "registry.json"), durable);
+  let hadPrevious = false;
+  try {
+    if (fs.existsSync(targetRoot)) {
+      fs.renameSync(targetRoot, previousRoot);
+      hadPrevious = true;
+    }
+    fs.renameSync(tempRoot, targetRoot);
+  } catch (error) {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+    if (hadPrevious && !fs.existsSync(targetRoot) && fs.existsSync(previousRoot)) {
+      fs.renameSync(previousRoot, targetRoot);
+    }
+    throw error;
+  }
+  return { targetRoot, previousRoot, hadPrevious, packageTarget: durablePackageTarget };
+}
+
+function rollbackRegistry(transaction) {
+  if (!transaction) return;
+  fs.rmSync(transaction.targetRoot, { recursive: true, force: true });
+  if (transaction.hadPrevious && fs.existsSync(transaction.previousRoot)) {
+    fs.renameSync(transaction.previousRoot, transaction.targetRoot);
+  }
+}
+
+function finalizeRegistry(transaction) {
+  if (transaction?.previousRoot) fs.rmSync(transaction.previousRoot, { recursive: true, force: true });
+}
+
+function applyCognition(proposal, paths) {
+  const cognition = proposal.lifecycle.cognition_proposal;
+  const items = Array.isArray(cognition) ? cognition : Array.isArray(cognition?.proposals) ? cognition.proposals : [];
+  const map = { identity: "IDENTITY.md", soul: "SOUL.md", agents: "AGENTS.md", user: "USER.md" };
+  const applied = [];
+  const backupRoot = path.join(paths.runtimeRoot, "backups", crypto.randomUUID(), "cognition");
+  try {
+    for (const item of items) {
+      const fileName = map[String(item.target_document || "").toLowerCase()];
+      const text = String(item.proposed_text || "").trim().replace(/^\s*-\s+/, "");
+      if (!fileName || !text) continue;
+      const file = path.join(paths.selfCognitionDir, fileName);
+      fs.mkdirSync(paths.selfCognitionDir, { recursive: true });
+      const existed = fs.existsSync(file);
+      const previous = existed ? fs.readFileSync(file, "utf8") : "";
+      if (previous.toLocaleLowerCase().includes(text.toLocaleLowerCase())) continue;
+      const existingTransaction = applied.find((entry) => entry.path === file);
+      let backup = existingTransaction?.backup || "";
+      if (!existingTransaction && existed) {
+        backup = path.join(backupRoot, fileName);
+        fs.mkdirSync(path.dirname(backup), { recursive: true });
+        fs.copyFileSync(file, backup);
+      }
+      const separator = previous ? (previous.endsWith("\n") ? "\n" : "\n\n") : "";
+      atomicWriteText(file, `${previous}${separator}- ${text}\n`);
+      if (!existingTransaction) applied.push({ name: fileName, path: file, backup, existed });
+    }
+  } catch (error) {
+    rollbackCognition(applied);
+    throw error;
+  }
+  return applied;
+}
+
+function atomicWriteText(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temp = `${file}.tmp-${process.pid}-${crypto.randomUUID()}`;
+  fs.writeFileSync(temp, content, "utf8");
+  fs.renameSync(temp, file);
+}
+
+function rollbackCognition(applied) {
+  for (const item of [...(applied || [])].reverse()) {
+    if (item.backup && fs.existsSync(item.backup)) fs.copyFileSync(item.backup, item.path);
+    else if (!item.existed) fs.rmSync(item.path, { force: true });
+  }
+}
+
+function rollbackPublication(publication) {
+  if (!publication) return;
+  fs.rmSync(publication.target, { recursive: true, force: true });
+  if (publication.backup && fs.existsSync(publication.backup)) {
+    fs.renameSync(publication.backup, publication.target);
+  }
+}
+
+async function applyProposal(userId, runId = "") {
+  const lockId = identityService.safeUserId(userId) || "__global__";
+  const paths = userPaths(userId);
+  const proposal = readProposal(userId);
+  if (!proposal || (runId && proposal.run_id !== runId)) throw Object.assign(new Error("proposal_not_found"), { code: "proposal_not_found" });
+  if (runningUsers.has(lockId)) throw Object.assign(new Error("satellite_busy"), { code: "satellite_busy" });
+  runningUsers.add(lockId);
+  let registryTransaction = null;
+  let publication = null;
+  let cognition = [];
+  const originalProposal = JSON.parse(JSON.stringify(proposal));
+  let proposalWritten = false;
+  let relinkAttempted = false;
+  try {
+    const item = proposalEntry(proposal, paths);
+    registryTransaction = syncRegistry(item, paths);
+    if (item) publication = publishSkill(registryTransaction.packageTarget, item.name, paths);
+    cognition = applyCognition(proposal, paths);
+    if (!item && !cognition.length) throw Object.assign(new Error("proposal_has_no_applicable_changes"), { code: "invalid_proposal" });
+    let relink;
+    relinkAttempted = true;
+    try { relink = await relinkAgentSkillsImpl([paths.skillsRoot]); } catch (error) { relink = { ok: false, stderr: error.message }; }
+    if (!relink.ok) throw Object.assign(new Error(`skill_relink_failed: ${relink.stderr || "unknown error"}`), { code: "relink_failed" });
+    proposal.status = "applied";
+    proposal.applied_at = new Date().toISOString();
+    atomicWriteJson(paths.proposalRecord, proposal);
+    proposalWritten = true;
+    const state = writeState({
+      status: "applied",
+      last_message: "建议已应用并加入正式列表",
+      applied_skill: item?.name || null,
+      applied_version: item?.version || null,
+      publication,
+      cognition: cognition.map((entry) => entry.name),
+      relink_ok: relink.ok,
+    }, userId);
+    finalizeRegistry(registryTransaction);
+    return state;
+  } catch (error) {
+    const rollbackErrors = [];
+    for (const [label, action] of [
+      ["cognition", () => rollbackCognition(cognition)],
+      ["publication", () => rollbackPublication(publication)],
+      ["registry", () => rollbackRegistry(registryTransaction)],
+      ["proposal", () => proposalWritten && atomicWriteJson(paths.proposalRecord, originalProposal)],
+    ]) {
+      try { action(); } catch (restoreError) { rollbackErrors.push(`${label}:${restoreError.message}`); }
+    }
+    if (relinkAttempted) {
+      try {
+        const relinkRestore = await relinkAgentSkillsImpl([paths.skillsRoot]);
+        if (!relinkRestore.ok) rollbackErrors.push(`relink_restore:${relinkRestore.stderr || "unknown error"}`);
+      } catch (restoreError) {
+        rollbackErrors.push(`relink_restore:${restoreError.message}`);
+      }
+    }
+    if (rollbackErrors.length) error.rollback_errors = rollbackErrors;
+    throw error;
+  } finally {
+    runningUsers.delete(lockId);
+  }
+}
+
+function rejectProposal(userId, runId = "") {
+  const lockId = identityService.safeUserId(userId) || "__global__";
+  const paths = userPaths(userId);
+  const proposal = readProposal(userId);
+  if (!proposal || (runId && proposal.run_id !== runId)) throw Object.assign(new Error("proposal_not_found"), { code: "proposal_not_found" });
+  if (runningUsers.has(lockId)) throw Object.assign(new Error("satellite_busy"), { code: "satellite_busy" });
+  runningUsers.add(lockId);
+  try {
+    proposal.status = "rejected";
+    proposal.rejected_at = new Date().toISOString();
+    atomicWriteJson(paths.proposalRecord, proposal);
+    return writeState({ status: "rejected", last_message: "建议已拒绝，未修改当前 Skill 或认知文档", proposal_run_id: null }, userId);
+  } finally {
+    runningUsers.delete(lockId);
+  }
 }
 
 function maybeRun(reason, userId = "") {
   setTimeout(() => {
     runNow({ force: false, reason, userId }).catch((err) => {
-      running = false;
+      runningUsers.delete(identityService.safeUserId(userId) || "__global__");
       writeState({
         status: "error",
         last_message: err && err.message ? err.message : "Satellite 自动运行失败",
@@ -429,33 +832,21 @@ function startScheduler() {
     return;
   }
   schedulerStarted = true;
-  ensureSatelliteInstalled().catch((err) => {
-    writeState({
-      status: "install_failed",
-      last_message: err && err.message ? err.message : "Satellite 自动安装失败",
-    });
-  });
-  const first = setTimeout(() => maybeRun("startup"), 30 * 1000);
-  if (typeof first.unref === "function") {
-    first.unref();
-  }
-  const timer = setInterval(() => maybeRun("timer"), DEFAULT_INTERVAL_MS);
-  if (typeof timer.unref === "function") {
-    timer.unref();
-  }
+  ensureSatelliteInstalled().catch(() => {});
 }
 
 function getStatus(userId = "") {
   const paths = userPaths(userId);
   const state = readState(userId);
   return Object.assign({}, state, {
-    running,
+    running: runningUsers.has(identityService.safeUserId(userId) || "__global__"),
     installed: fs.existsSync(path.join(satelliteInstallDir(), "SKILL.md")),
     source: SATELLITE_SOURCE,
     memory_root: paths.memoryRoot,
     skills_root: paths.skillsRoot,
     report_path: paths.reportFile,
     recent_turns: historyArchive.countRecentTurns(userId),
+    proposal: readProposal(userId),
   });
 }
 
@@ -465,4 +856,24 @@ module.exports = {
   runNow,
   startScheduler,
   getStatus,
+  getProposal: readProposal,
+  applyProposal,
+  rejectProposal,
+  _test: {
+    userPaths,
+    assertContained,
+    proposalEntry,
+    publishSkill,
+    syncRegistry,
+    rollbackRegistry,
+    applyCognition,
+    rollbackCognition,
+    runningUsers,
+    resetRelinkAgentSkills() {
+      relinkAgentSkillsImpl = relinkAgentSkills;
+    },
+    setRelinkAgentSkills(handler) {
+      relinkAgentSkillsImpl = handler;
+    },
+  },
 };

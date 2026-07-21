@@ -7,17 +7,14 @@
     "pages/skill/index",
     "pages/skillDetail/index",
     "pages/memory/index",
-    "pages/me/index",
-    "pages/fusionCenter/index",
-    "pages/fusionDetail/index",
     "pages/document/index",
     "pages/history/index",
     "pages/example/index"
   ],
   "window": {
-    "backgroundColor": "#fff7f5",
+    "backgroundColor": "#fff7ec",
     "backgroundTextStyle": "dark",
-    "navigationBarBackgroundColor": "#fff7f5",
+    "navigationBarBackgroundColor": "#fff7ec",
     "navigationBarTitleText": "OpenClaw XHAUS",
     "navigationBarTextStyle": "black"
   },

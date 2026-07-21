@@ -1299,6 +1299,10 @@ test("navigation adapter parses natural-language endpoints before AMap calls", (
     { from: "静安寺", to: "虹桥机场" },
   );
   assert.deepEqual(
+    navigationAdapter.parseRouteHint({ message: "帮我从北京交通大学导航致清华大学" }),
+    { from: "北京交通大学", to: "清华大学" },
+  );
+  assert.deepEqual(
     navigationAdapter.parseRouteHint({ message: "起点静安寺，终点虹桥机场" }),
     { from: "静安寺", to: "虹桥机场" },
   );
@@ -1306,6 +1310,44 @@ test("navigation adapter parses natural-language endpoints before AMap calls", (
     navigationAdapter.parseRouteHint({ message: "到虹桥机场，从静安寺出发" }),
     { from: "静安寺", to: "虹桥机场" },
   );
+});
+
+test("opens App Fusion navigation when the route uses 导航致", async () => {
+  const originalChatCompletions = openclawClient.chatCompletions;
+  const originalFetchNavigation = navigationAdapter.fetchNavigation;
+  openclawClient.chatCompletions = async () => {
+    throw new Error("resolver unavailable");
+  };
+  navigationAdapter.fetchNavigation = async (request) => ({
+    ok: true,
+    provider: "test",
+    source: "test",
+    data: {
+      from: request.from,
+      to: request.to,
+      transport_options: [],
+    },
+  });
+  try {
+    const patchEvent = await fusionOrchestrator.buildFusionPatch({
+      message: "帮我从北京交通大学导航致清华大学",
+      history: [],
+      skillContext: null,
+      userId: "u_nav_zhi",
+      sessionId: "s_nav_zhi",
+      conversationId: "conv_nav_zhi",
+      taskId: "t_nav_zhi",
+    });
+
+    const navigationNode = patchEvent.payload.nodes.find((node) => node.type === "navigation");
+    assert.ok(navigationNode);
+    assert.equal(patchEvent.payload.auto_open, true);
+    assert.equal(navigationNode.data.from, "北京交通大学");
+    assert.equal(navigationNode.data.to, "清华大学");
+  } finally {
+    openclawClient.chatCompletions = originalChatCompletions;
+    navigationAdapter.fetchNavigation = originalFetchNavigation;
+  }
 });
 
 test("navigation adapter returns waiting confirmation when route places are missing", async () => {

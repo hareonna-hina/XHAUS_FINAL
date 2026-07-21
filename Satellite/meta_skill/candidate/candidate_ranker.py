@@ -117,6 +117,12 @@ def _recommendation(
     )
     if pattern.frequency < min_frequency:
         return Recommendation.KEEP_OBSERVING, "observed", ["not enough repeated evidence"]
+    if not pattern.tool_sequence and not explicit_user_request:
+        return (
+            Recommendation.KEEP_OBSERVING,
+            "observed",
+            ["no executable tool sequence captured; keep observing before proposing a Skill"],
+        )
     if stability < 0.35:
         return Recommendation.KEEP_OBSERVING, "observed", ["input/output shape is unstable"]
     if verifiability < 0.35:

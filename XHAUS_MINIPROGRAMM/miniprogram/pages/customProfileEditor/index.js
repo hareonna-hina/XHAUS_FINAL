@@ -1,16 +1,8 @@
-const api = require("../../services/apiService");
-
-const DRAFT_KEY_PREFIX = "xhaus_custom_profile_draft_v2";
-
-function draftKey() {
-  const identity = api.getIdentity && api.getIdentity();
-  const userId = identity && identity.user_id ? String(identity.user_id) : "anonymous";
-  return `${DRAFT_KEY_PREFIX}:${encodeURIComponent(userId)}`;
-}
+const DRAFT_KEY = "xhaus_custom_profile_draft";
 
 function readDraft() {
   try {
-    return wx.getStorageSync(draftKey()) || { name: "", documents: [] };
+    return wx.getStorageSync(DRAFT_KEY) || { name: "", documents: [] };
   } catch (err) {
     return { name: "", documents: [] };
   }
@@ -18,7 +10,7 @@ function readDraft() {
 
 function writeDraft(draft) {
   try {
-    wx.setStorageSync(draftKey(), draft);
+    wx.setStorageSync(DRAFT_KEY, draft);
   } catch (err) {
     // Ignore storage failures.
   }

@@ -26,9 +26,6 @@ Page({
 
   loadList() {
     this.setData({ conversations: conversationStore.listConversations() });
-    return conversationStore.syncFromServer()
-      .then(() => this.setData({ conversations: conversationStore.listConversations() }))
-      .catch(() => null);
   },
 
   openConversation(e) {

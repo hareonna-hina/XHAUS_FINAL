@@ -1,12 +1,6 @@
 const api = require("../../services/apiService");
 
-const DRAFT_KEY_PREFIX = "xhaus_custom_profile_draft_v2";
-
-function draftKey() {
-  const identity = api.getIdentity && api.getIdentity();
-  const userId = identity && identity.user_id ? String(identity.user_id) : "anonymous";
-  return `${DRAFT_KEY_PREFIX}:${encodeURIComponent(userId)}`;
-}
+const DRAFT_KEY = "xhaus_custom_profile_draft";
 
 function emptyDraft() {
   return {
@@ -17,7 +11,7 @@ function emptyDraft() {
 
 function readDraft() {
   try {
-    return wx.getStorageSync(draftKey()) || emptyDraft();
+    return wx.getStorageSync(DRAFT_KEY) || emptyDraft();
   } catch (err) {
     return emptyDraft();
   }
@@ -25,7 +19,7 @@ function readDraft() {
 
 function writeDraft(draft) {
   try {
-    wx.setStorageSync(draftKey(), draft);
+    wx.setStorageSync(DRAFT_KEY, draft);
   } catch (err) {
     // Keep the in-page copy if storage fails.
   }
@@ -43,7 +37,7 @@ Page({
   onLoad(options = {}) {
     if (options.fresh === "1") {
       try {
-        wx.removeStorageSync(draftKey());
+        wx.removeStorageSync(DRAFT_KEY);
       } catch (err) {}
     }
     this.updateSafeTop();
@@ -133,7 +127,7 @@ Page({
           return;
         }
         try {
-          wx.removeStorageSync(draftKey());
+          wx.removeStorageSync(DRAFT_KEY);
         } catch (err) {}
         this.setData({
           loading: true,
@@ -169,7 +163,7 @@ Page({
         const data = response && response.data ? response.data : {};
         const provision = data.provision || {};
         try {
-          wx.removeStorageSync(draftKey());
+          wx.removeStorageSync(DRAFT_KEY);
         } catch (err) {}
         this.setData({ saving: false });
         wx.showModal({

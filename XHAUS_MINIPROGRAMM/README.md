@@ -23,7 +23,7 @@ XHUAS_MINIPROGRAMM/
   project.config.json   安全的小程序项目模板配置
 ```
 
-后端需要在同一台电脑上访问 XHAUS。Satellite 是可选功能。
+后端需要访问工作区顶层共享运行时。顶层 `XHAUS/`、`Satellite/`、`Sand_box/` 是唯一权威源；小程序目录不保存这些组件的副本。Satellite 是可选功能。
 
 推荐目录结构：
 
@@ -31,6 +31,7 @@ XHUAS_MINIPROGRAMM/
 你的工作目录/
   XHAUS/
   Satellite/            可选，用于 Satellite 自动进化
+  Sand_box/             共享动态沙盒与本地生活 Skill
   XHUAS_MINIPROGRAMM/
 ```
 
@@ -45,6 +46,8 @@ XHUAS_MINIPROGRAMM/
 - XHAUS 源码目录，里面需要有 `main.py`
 - 可选：Redis。不启动 Redis 也可以，后端会自动使用内存 fallback。
 - 可选：Satellite 目录和 LLM API Key，用于自动总结与进化。
+
+小程序后端与 Web 后端是两个独立进程；当前小程序后端使用 `3001`，避免与 Web 的 `3000` 冲突。
 
 ## 3. 后端配置
 
@@ -102,19 +105,19 @@ npm start
 看到下面这行就说明后端启动成功：
 
 ```text
-server_listening_on_3000
+server_listening_on_3001
 ```
 
-如果网页后端已经占用 `3000`，小程序后端可以改用 `3001`：
+小程序后端当前使用：
 
 ```env
 PORT=3001
 ```
 
-这时小程序里的 `miniprogram/envList.js` 也要指向同一个端口，例如：
+小程序里的 `miniprogram/envList.js` 必须指向同一个端口，例如：
 
 ```js
-apiBase: "http://服务器公网 IP:3001"
+apiBase: "http://<backend-host>:3001"
 ```
 
 如果看到：
@@ -181,14 +184,15 @@ npm start
 必须填写：
 
 ```env
-JWT_SECRET=换成一段足够长的随机字符串
+PORT=3001
+JWT_SECRET=<random-local-secret>
 ```
 
 通常需要确认：
 
 ```env
 XHAUS_ROOT=
-XHAUS_DEFAULT_WEBSOCKET=ws://127.0.0.1:18789
+XHAUS_DEFAULT_WEBSOCKET=ws://127.0.0.1:<gateway-port>
 XHAUS_PYTHON=
 ```
 
@@ -200,6 +204,8 @@ DEEPSEEK_API_KEY=
 OPENAI_API_KEY=
 SATELLITE_LLM_PROVIDER=
 ```
+
+留空 `XHAUS_ROOT`、`SATELLITE_ROOT` 时，后端默认使用工作区顶层同级目录。Satellite 的唯一活动入口是 `Satellite/scripts/run_satellite.py run`。小程序后端为每个用户传入隔离的 `--registry-dir`、`--result-file`、staging、Skill 和 cognition proposal 目标；生成阶段只创建 proposal，不直接修改正式 Skill 或认知文档。
 
 微信登录正式接入时使用：
 
@@ -230,7 +236,7 @@ miniprogram/envList.js
 默认本地模拟器配置：
 
 ```js
-apiBase: "http://127.0.0.1:3000"
+apiBase: "http://127.0.0.1:3001"
 ```
 
 如果只在微信开发者工具模拟器里测试，通常不用改。
@@ -238,10 +244,10 @@ apiBase: "http://127.0.0.1:3000"
 如果用真机调试，`127.0.0.1` 指的是手机自己，不是电脑。需要改成电脑的局域网 IP：
 
 ```js
-apiBase: "http://192.168.x.x:3000"
+apiBase: "http://<computer-lan-host>:3001"
 ```
 
-同时确保手机和电脑在同一个网络里，并且电脑防火墙允许 Node.js 使用 `3000` 端口。
+同时确保手机和电脑在同一个网络里，并且电脑防火墙允许 Node.js 使用 `3001` 端口。
 
 如果要发布体验版或正式版，微信要求合法 HTTPS 域名。需要把后端部署到服务器，或者给本地后端加 HTTPS 反向代理/隧道，然后把 `apiBase` 改成：
 
@@ -266,12 +272,12 @@ apiBase: "https://api.your-domain.com"
 
 每个使用者都应该填写自己正在运行的 OpenClaw Gateway WebSocket。也就是说，同学在自己的电脑上测试时，填的是同学电脑上的 Gateway 地址，不需要也不应该填别人的地址。
 
-如果部署到服务器，并且 OpenClaw Gateway 也在同一台服务器上，不需要把 OpenClaw 端口暴露给公网；让小程序后端走服务器内网地址即可。例如 Gateway 实际端口是 `21658` 时，在后端 `.env` 中设置：
+如果部署到服务器，并且 OpenClaw Gateway 也在同一台服务器上，不需要把 Gateway 端口暴露给公网；让小程序后端走服务器本机或内网地址。Gateway 端口是可配置项，以下三处必须一致：
 
 ```env
-OPENCLAW_CHAT_COMPLETIONS_URL=http://127.0.0.1:21658/v1/chat/completions
-OPENCLAW_GATEWAY_URL=http://127.0.0.1:21658
-XHAUS_DEFAULT_WEBSOCKET=ws://127.0.0.1:21658
+OPENCLAW_CHAT_COMPLETIONS_URL=http://127.0.0.1:<gateway-port>/v1/chat/completions
+OPENCLAW_GATEWAY_URL=http://127.0.0.1:<gateway-port>
+XHAUS_DEFAULT_WEBSOCKET=ws://127.0.0.1:<gateway-port>
 ```
 
 设置后，小程序会默认使用服务器 WebSocket，普通用户不需要手动填写。每个用户第一次进入会自动生成恢复码；换设备时点“身份”并输入恢复码，可以找回同一个 `user_id`。用户数据默认保存到：
@@ -286,16 +292,16 @@ XHUAS_MINIPROGRAMM/server_runtime/users/<user_id>/
 XHUAS_SERVER_RUNTIME_ROOT=/data/xhuas-runtime
 ```
 
-默认 WebSocket：
+本机 WebSocket 示例：
 
 ```text
-ws://127.0.0.1:18789
+ws://127.0.0.1:<gateway-port>
 ```
 
-真机调试时要使用电脑局域网 IP：
+真机调试时要使用电脑可达的局域网主机名或地址：
 
 ```text
-ws://192.168.x.x:18789
+ws://<computer-lan-host>:<gateway-port>
 ```
 
 ## 7. 功能说明
@@ -333,8 +339,10 @@ ws://192.168.x.x:18789
 
 - Satellite 会读取最近一段时间的历史对话。
 - 默认保留最近 14 天历史。
-- 在“记忆”页点击“运行”可以手动触发 Satellite。
-- 生成的报告会显示在记忆文档列表里。
+- 在“记忆”页点击“生成建议”可以手动触发 Satellite。
+- 后端调用顶层 `Satellite/scripts/run_satellite.py run`，以 proposal-only 模式生成结构化 lifecycle result；Node 后端只读取结果 JSON，不根据控制台日志判断终态。
+- 终态包括 `proposal_ready`、`applied`、`rejected`、`no_changes` 和 `error`。`proposal_ready` 时页面展示 Skill 用途、Evaluation、Shadow 与 Cognition 摘要，并提供“应用/拒绝”按钮。
+- 只有点击“应用”后才同步 durable per-user Registry、复制到正式 Skill 列表并 relink；点击“拒绝”不会修改 active Skill 或认知文档。关闭并重新打开页面时会恢复待审核 proposal。
 - 如果 Satellite 需要外部模型，请配置 `DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY`。
 
 ### 自定义管家
@@ -356,13 +364,19 @@ ws://192.168.x.x:18789
 运行后，每个用户自己的数据会生成在本机：
 
 - `backend/.env`：后端密钥和本地路径
+- `server_runtime/identities/`：本机身份索引和恢复码映射
+- `server_runtime/users/<user_id>/history/`：聊天与 Satellite 历史
+- `server_runtime/users/<user_id>/self_cognition/`：认知文档和 Satellite 报告
+- `server_runtime/users/<user_id>/skills/`：每用户 Skill
+- `server_runtime/users/<user_id>/satellite/`：Satellite state、proposal/result、proposal Registry 与 durable Registry
 - `~/.xhaus/skills`：共享 Skill
 - `~/.xhaus/profiles`：自定义管家人设
 - `~/.openclaw/workspace*`：OpenClaw workspace
-- `XHAUS/runtime/self_cognition`：自我认知文档和 Satellite 报告
-- `XHAUS/runtime/satellite_memory`：Satellite 使用的历史对话
+- 顶层 `XHAUS/runtime/`：无有效 `user_id` 的兼容运行数据
 
-不要提交 `.env`、运行目录、OpenClaw workspace、API Key 或个人记忆文件。
+不要提交 `.env`、`server_runtime/`、顶层 `XHAUS/runtime/`、OpenClaw workspace、API Key、恢复码或个人记忆文件。迁移/清理源码前先备份这些目录。
+
+这是本地 demo 后端，不是生产多租户安全边界。后端监听所有网卡，真机调试时只能在可信网络使用；发布时必须启用 HTTPS、微信合法域名、强随机 `JWT_SECRET` 和访问控制。Gateway 与 LLM Key 只保存在服务端环境变量中，不要写进小程序代码、文档或截图。
 
 ## 9. 测试清单
 
@@ -377,13 +391,13 @@ npm start
 期望看到：
 
 ```text
-server_listening_on_3000
+server_listening_on_3001
 ```
 
 健康检查：
 
 ```bash
-curl http://127.0.0.1:3000/api/status
+curl http://127.0.0.1:3001/api/status
 ```
 
 小程序测试：
@@ -402,10 +416,10 @@ curl http://127.0.0.1:3000/api/status
 
 真机测试：
 
-1. 把 `miniprogram/envList.js` 里的 develop `apiBase` 改成电脑局域网 IP。
-2. WebSocket 使用类似 `ws://192.168.x.x:18789` 的地址。
+1. 把 `miniprogram/envList.js` 里的 develop `apiBase` 改成电脑局域网地址并使用端口 `3001`。
+2. WebSocket 使用 `ws://<computer-lan-host>:<gateway-port>`。
 3. 保持电脑上的 backend、XHAUS、OpenClaw Gateway 都在运行。
-4. 确认防火墙允许 `3000` 和 `18789` 端口。
+4. 确认防火墙仅对可信网络开放小程序后端端口和实际 Gateway 端口。
 
 ## 10. 常见问题
 

@@ -17,11 +17,14 @@ from pathlib import Path
 
 from candidate import (
     CandidatePolicyConfig,
+    DuplicateCheckResult,
     Recommendation,
+    WorkflowPatternDraft,
     analyze_tool_sequences,
     check_existing_skill_overlap,
     detect_skill_candidates,
     mine_workflow_patterns,
+    score_candidate,
 )
 from memory import RepositoryBundle, open_database
 from skill_gateway import SkillRoot
@@ -167,6 +170,29 @@ def test_one_off_task_does_not_form_candidate() -> None:
         result = detect_skill_candidates(db_path=db_path, skill_roots=[])
         assert result.workflow_patterns == []
         assert result.candidates == []
+
+
+def test_toolless_repetition_stays_observed() -> None:
+    pattern = WorkflowPatternDraft(
+        pattern_id="pattern_toolless",
+        name="test and fix",
+        description="Repeated test and fix workflow observed 8 times.",
+        trigger_intents=["Please test and fix this project."],
+        input_pattern={"task_labels": ["test_and_fix"], "avg_input_chars": 48},
+        output_pattern={"mentions_tests": True, "avg_output_chars": 96},
+        tool_sequence=[],
+        frequency=8,
+        success_rate=1.0,
+        confidence=0.9,
+        evidence_ids=["interaction_a", "interaction_b", "interaction_c"],
+        task_label="test_and_fix",
+    )
+    score = score_candidate(pattern, DuplicateCheckResult())
+    assert score.recommendation == Recommendation.KEEP_OBSERVING
+    assert score.status == "observed"
+    assert score.reasons == [
+        "no executable tool sequence captured; keep observing before proposing a Skill",
+    ]
 
 
 def test_same_tool_chain_identified() -> None:
@@ -331,6 +357,7 @@ def main() -> int:
     checks = [
         ("three similar tasks form workflow pattern", test_three_similar_tasks_form_workflow_pattern),
         ("one-off task does not form candidate", test_one_off_task_does_not_form_candidate),
+        ("toolless repetition stays observed", test_toolless_repetition_stays_observed),
         ("same tool chain identified", test_same_tool_chain_identified),
         ("optional tool step identified", test_optional_tool_step_identified),
         ("existing skill full coverage", test_existing_skill_full_coverage),

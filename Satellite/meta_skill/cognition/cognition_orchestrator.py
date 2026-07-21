@@ -62,6 +62,8 @@ def generate_cognition_proposal(snapshot: Any, *, config: Any) -> CognitionPropo
 
     signals: list[tuple[DocumentTarget, str, str, float, int, list[str], str]] = []
     for habit in list(getattr(snapshot, "usage_habits", []) or []):
+        category = str(getattr(habit, "category", "")).strip()
+        is_explicit_preference = category.lower() == "explicit_preference"
         if str(getattr(habit, "status", "active")).lower() in {"rejected", "superseded"}:
             result.skipped.append({
                 "kind": "habit",
@@ -69,17 +71,17 @@ def generate_cognition_proposal(snapshot: Any, *, config: Any) -> CognitionPropo
                 "reason": f"habit_status_{getattr(habit, 'status', '')}",
             })
             continue
-        target = _habit_target(str(getattr(habit, "category", "")))
+        target = _habit_target(category)
         habit_text = str(getattr(habit, "habit", "")).strip()
         signals.append(
             (
                 target,
                 habit_text,
-                f"Stable {getattr(habit, 'category', 'usage')} habit",
+                "Explicit user-stated preference" if is_explicit_preference else f"Stable {category or 'usage'} habit",
                 float(getattr(habit, "confidence", 0.0)),
                 int(getattr(habit, "frequency", 0)),
                 list(getattr(habit, "evidence_ids", []) or []),
-                "habit",
+                "explicit_preference" if is_explicit_preference else "habit",
             )
         )
     for interest in list(getattr(snapshot, "stable_interests", []) or []):
@@ -122,6 +124,7 @@ def generate_cognition_proposal(snapshot: Any, *, config: Any) -> CognitionPropo
             frequency=frequency,
             evidence_count=len(evidence_ids),
             config=config,
+            explicit_preference=kind == "explicit_preference",
         )
         if skip_reason:
             result.skipped.append({"kind": kind, "text": text, "reason": skip_reason})
@@ -272,9 +275,20 @@ def _proposal_skip_reason(
     frequency: int,
     evidence_count: int,
     config: Any,
+    explicit_preference: bool = False,
 ) -> str:
     if not text:
         return "empty_signal"
+    switches = {
+        DocumentTarget.IDENTITY: "allow_identity_changes",
+        DocumentTarget.SOUL: "allow_soul_changes",
+        DocumentTarget.AGENTS: "allow_agents_changes",
+        DocumentTarget.USER: "allow_user_changes",
+    }
+    if not bool(getattr(config, switches[target], True)):
+        return "target_disabled"
+    if explicit_preference:
+        return ""
     if confidence < float(getattr(config, "min_confidence", 0.75)):
         return "confidence_below_threshold"
     required = int(getattr(config, "min_evidence_count", 3))

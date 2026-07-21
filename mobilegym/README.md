@@ -171,8 +171,41 @@ Pick the right serving mode for what you're doing:
 | Use case                                   | Command                                                 | URL                        |
 | :----------------------------------------- | :------------------------------------------------------ | :------------------------- |
 | 🖐️ Explore / develop by hand             | `npm run dev`                                         | `http://localhost:3000`  |
+| 🧑 XHUAS human exploration (isolated)     | `npm run build && npm run dev:human`                  | `http://127.0.0.1:3003/web/index.html` |
 | 🤖 Single-agent evaluation (≤ 8 parallel) | `npm run build && npm run preview -- --port 4173`     | `http://localhost:4173`  |
 | 🚀 Heavy benchmark / RL (≥ 8 parallel)    | `./scripts/server/start_nginx_gateway.sh` (see below) | `https://localhost:4180` |
+
+In the XHUAS integrated demo, port `3002` remains the GUI Agent Live development surface opened with task-specific query parameters. By default, port `3003` serves the existing human-operated State Builder from the production build without `task_id` or `monitor_token`; the different origin gives human exploration its own browser storage and keeps it independent from the Agent Live page. `npm run build` emits both the simulator bundle and the standalone page under `dist/web/`, avoiding the thousands of development-module requests that make a remote browser appear black. Because the State Builder can reset and inject simulator state, the default command binds it to server loopback only.
+
+When the browser runs on the MobileGym host, open:
+
+```text
+http://127.0.0.1:3003/web/index.html
+```
+
+For remote access, create a local SSH forward first:
+
+```bash
+ssh -NT -L 127.0.0.1:3003:127.0.0.1:3003 ubuntu@<mobilegym-host>
+```
+
+Then open the same `http://127.0.0.1:3003/web/index.html` URL on the local computer. Click **Click to start** to boot the phone, then use the phone directly or open the State Builder dock. Do not append a GUI task's monitor query string to the human URL.
+
+For a temporary public demo port, override the host and port and provide a server-only Demo Token:
+
+```bash
+npm run build
+MOBILEGYM_HUMAN_HOST=0.0.0.0 \
+MOBILEGYM_HUMAN_PORT=3001 \
+MOBILEGYM_HUMAN_TOKEN=<random-demo-token> \
+npm run dev:human
+```
+
+Open `http://<mobilegym-host>:3001/web/index.html?demo_token=<random-demo-token>` once. The server exchanges the query token for an HttpOnly cookie and redirects to the clean URL. Requests without a valid token return `401`; access logs redact both `demo_token` and `monitor_token` values.
+
+For an explicitly unprotected, short-lived demo, set `MOBILEGYM_HUMAN_REQUIRE_TOKEN=0`; the page is then available directly without a query token. The current XHUAS server uses this override on public port `3001`.
+
+`npm run dev:human` serves the existing `dist/` through Vite production preview; it does not rebuild automatically. Re-run `npm run build` and restart the human process after changing simulator or `web/` source files.
 
 > 🚀 **Heavy benchmark / RL — the nginx gateway.** `npm run preview` is still single-process and tops out around 8 parallel rollouts. For more, the repo ships a one-shot script that builds `dist/`, generates a self-signed cert, and starts nginx (HTTP/2, 8 workers) + an API gateway:
 >

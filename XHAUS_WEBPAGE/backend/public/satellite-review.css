@@ -487,3 +487,92 @@ body.control-open #appShell.xhaus-chat-home > .lower-control-row.is-open[data-ac
   cursor: not-allowed !important;
   opacity: .52 !important;
 }
+
+
+/* Full-screen Satellite review actions live outside #appShell.  Keep their
+   visual language aligned with the warm pink primary actions in the app. */
+.satellite-report-overlay .detail-modal {
+  width: min(920px, calc(100vw - 64px)) !important;
+  max-width: 920px !important;
+  min-height: min(560px, calc(100dvh - 64px)) !important;
+  max-height: min(90dvh, 820px) !important;
+}
+
+.satellite-report-overlay .satellite-decision-actions {
+  gap: 14px !important;
+  padding: 12px 4px 2px !important;
+}
+
+.satellite-report-overlay .satellite-decision-btn {
+  display: inline-flex !important;
+  min-height: 48px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 20px !important;
+  border-radius: 16px !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  letter-spacing: .01em !important;
+  cursor: pointer !important;
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease !important;
+}
+
+.satellite-report-overlay .satellite-decision-btn.is-accept {
+  border: 0 !important;
+  background: linear-gradient(135deg, #ff796e, #ffa370) !important;
+  color: #fff !important;
+  box-shadow: 0 12px 24px rgba(238, 123, 88, .24) !important;
+}
+
+.satellite-report-overlay .satellite-decision-btn.is-reject {
+  border: 1px solid rgba(238, 128, 112, .34) !important;
+  background: linear-gradient(135deg, rgba(255, 235, 232, .98), rgba(255, 247, 239, .98)) !important;
+  color: #b96b5a !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .88), 0 8px 18px rgba(191, 113, 90, .10) !important;
+}
+
+.satellite-report-overlay .satellite-decision-btn:not(:disabled):hover {
+  transform: translateY(-2px) !important;
+}
+
+.satellite-report-overlay .satellite-decision-btn.is-accept:not(:disabled):hover {
+  box-shadow: 0 16px 28px rgba(238, 123, 88, .32) !important;
+  filter: saturate(1.04) !important;
+}
+
+.satellite-report-overlay .satellite-decision-btn.is-reject:not(:disabled):hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 12px 22px rgba(191, 113, 90, .16) !important;
+}
+
+.satellite-report-overlay .satellite-decision-btn:focus-visible {
+  outline: 3px solid rgba(255, 137, 117, .42) !important;
+  outline-offset: 3px !important;
+}
+
+.satellite-report-overlay .satellite-decision-btn:disabled {
+  cursor: not-allowed !important;
+  opacity: .52 !important;
+}
+
+@media (max-width: 700px) {
+  .satellite-report-overlay.detail-overlay {
+    padding: 16px !important;
+  }
+
+  .satellite-report-overlay .detail-modal {
+    width: calc(100vw - 28px) !important;
+    min-height: min(560px, calc(100dvh - 32px)) !important;
+    border-radius: 22px !important;
+  }
+
+  .satellite-report-overlay .satellite-decision-actions {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+
+.satellite-report-overlay .satellite-report-message,
+#appShell.xhaus-chat-home .satellite-report-message {
+  white-space: pre-line;
+}

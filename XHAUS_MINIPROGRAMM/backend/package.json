@@ -6,7 +6,9 @@
   "main": "src/server.js",
   "scripts": {
     "dev": "node src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "test": "node --test src/services/*.test.js",
+    "lint": "node --check src/server.js && node --check src/services/satelliteService.js && node --check src/routes/xhaus.js && node --check ../miniprogram/pages/memory/index.js && node --check ../miniprogram/services/apiService.js"
   },
   "engines": {
     "node": ">=18"

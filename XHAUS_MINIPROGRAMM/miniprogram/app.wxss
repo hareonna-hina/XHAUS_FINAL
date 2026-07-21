@@ -20,7 +20,7 @@ button::after{
 
 
 page {
-  background: #fff8f7;
+  background: #fff7ec;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;

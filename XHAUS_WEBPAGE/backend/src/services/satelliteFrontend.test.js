@@ -64,3 +64,48 @@ test("skill and memory cards expose real activation switches", () => {
   assert.match(routes, /skill_activation_sync_failed/);
   assert.match(routes, /rollback_warnings/);
 });
+
+
+test("Satellite overlay uses the pink action system and a spacious report card", () => {
+  const satelliteStylesheet = fs.readFileSync(path.join(PUBLIC_ROOT, "satellite-review.css"), "utf8");
+
+  assert.match(
+    satelliteStylesheet,
+    /\.satellite-report-overlay \.detail-modal\s*\{[\s\S]*?width:\s*min\(920px, calc\(100vw - 64px\)\)\s*!important/,
+  );
+  assert.match(
+    satelliteStylesheet,
+    /\.satellite-report-overlay \.satellite-decision-btn\s*\{[\s\S]*?min-height:\s*48px\s*!important[\s\S]*?border-radius:\s*16px\s*!important/,
+  );
+  assert.match(
+    satelliteStylesheet,
+    /\.satellite-report-overlay \.satellite-decision-btn\.is-accept\s*\{[\s\S]*?background:\s*linear-gradient\(135deg, #ff796e, #ffa370\)\s*!important/,
+  );
+  assert.match(
+    satelliteStylesheet,
+    /\.satellite-report-overlay \.satellite-decision-btn\.is-reject\s*\{[\s\S]*?background:\s*linear-gradient\(135deg, rgba\(255, 235, 232, \.98\), rgba\(255, 247, 239, \.98\)\)\s*!important/,
+  );
+});
+
+
+test("Satellite apply resolves an already-recorded proposal as no changes in the UI", () => {
+  assert.match(
+    app,
+    /\["applied", "applied_with_relink_warning", "no_changes"\]\.includes\(data\.status\)/,
+  );
+  assert.match(app, /\\u65e0\\u9700\\u4fee\\u6539/);
+});
+
+
+test("Satellite pending reports render persisted report content in the UI", () => {
+  assert.match(app, /phase !== "pending"/);
+  assert.match(app, /data && data\.report && data\.report\.content/);
+  assert.match(app, /satelliteReportMessage\(data, phase, messages\)/);
+});
+
+
+test("identity recovery loads account conversation history from the server", () => {
+  assert.match(app, /restoreAccountConversations\(\{ migrateLocal: false \}\)/);
+  assert.match(app, /\/api\/xhaus\/conversations/);
+  assert.match(app, /saveCloudConversation\(conversation\)/);
+});

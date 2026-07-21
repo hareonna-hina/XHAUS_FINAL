@@ -924,6 +924,23 @@ function writeConciseReport({ userId = "", proposal = null, result = null, stage
   };
 }
 
+function readSatelliteReport(userId = "") {
+  const paths = userPaths(userId);
+  if (!fs.existsSync(paths.reportFile)) {
+    return null;
+  }
+  try {
+    const stat = fs.statSync(paths.reportFile);
+    return {
+      name: path.basename(paths.reportFile),
+      content: fs.readFileSync(paths.reportFile, "utf8").slice(0, 12000),
+      updated_at: stat.mtime.toISOString(),
+    };
+  } catch (error) {
+    return null;
+  }
+}
+
 function listIdentityDocs(identityDir) {
   if (!fs.existsSync(identityDir)) {
     return [];
@@ -1414,7 +1431,40 @@ async function applyLatestProposalLocked(userId) {
       }
       if (merged.backupPath) backups.push({ type: "identity", name: doc.name, path: merged.backupPath });
     }
-    if (!appliedSkills.length && !appliedIdentityDocs.length) throw new Error("proposal_has_no_applicable_changes");
+    if (!appliedSkills.length && !appliedIdentityDocs.length) {
+      const now = new Date().toISOString();
+      const nextProposal = Object.assign({}, proposal, {
+        status: "no_changes",
+        updated_at: now,
+        last_applied_at: now,
+        has_changes: false,
+        changes: [],
+        last_apply: {
+          applied_skills: [],
+          applied_identity_docs: [],
+          backups: [],
+          registry_sync: null,
+          relink_ok: true,
+          skipped_reason: "proposal_has_no_applicable_changes",
+        },
+      });
+      writeProposal(userId, nextProposal);
+      const state = writeState({
+        status: "no_changes",
+        last_success_at: now,
+        last_message: "\u672c\u8f6e\u63d0\u6848\u5185\u5bb9\u5df2\u5b58\u5728\u4e8e\u5f53\u524d\u8ba4\u77e5\u4e0e Skill\uff0c\u672a\u91cd\u590d\u5199\u5165",
+        last_stderr: "",
+        applied_skills: [],
+        applied_identity_docs: [],
+        proposal: proposalSummary(userId),
+      }, userId);
+      try {
+        safeRemoveInside(paths.stagingDir, proposalRoot);
+        safeRemoveInside(paths.stagingDir, proposalPaths(paths).rawStagingDir);
+        writeConciseReport({ userId, proposal: nextProposal });
+      } catch (error) {}
+      return state;
+    }
 
     relinkAttempted = true;
     const relink = await relinkAgentSkillsImpl([paths.skillsRoot]);
@@ -1677,7 +1727,7 @@ async function runNow({ force = false, reason = "manual", userId = "", apply = u
         recentTurns,
       }))
     : null;
-  const report = authoritativeOk ? writeConciseReport({
+  const report = authoritativeOk && lifecycleResult && lifecycleResult.terminal_status === "proposal_ready" ? writeConciseReport({
     userId,
     proposal,
     result,
@@ -1770,6 +1820,7 @@ function getStatus(userId = "") {
     registry_dir: paths.registryDir,
     result_file: paths.resultFile,
     report_path: paths.reportFile,
+    report: readSatelliteReport(userId),
     recent_turns: historyArchive.countRecentTurns(userId),
     proposal: proposalSummary(userId),
   });
@@ -1779,6 +1830,7 @@ module.exports = {
   applyLatestProposal,
   ensureSatelliteInstalled,
   getProposal: proposalSummary,
+  getReport: readSatelliteReport,
   maybeRun,
   rejectLatestProposal,
   runNow,

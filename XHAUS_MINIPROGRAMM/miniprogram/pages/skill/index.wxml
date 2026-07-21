@@ -1,97 +1,60 @@
-<view class="xhaus-subpage skill-page">
-  <view style="height: {{safeTop}}px;"></view>
-
-  <view class="sub-header">
-    <view class="circle-button" bindtap="goBack">‹</view>
-    <view class="sub-title">Skill</view>
-    <view class="header-spacer"></view>
-  </view>
-
-  <view class="skill-hero">
-    <view class="hero-copy">
-      <view class="hero-count">已开启 <text>{{enabledCount}}</text> 个能力 ✨</view>
-      <view class="hero-subtitle">让生活安排更高效</view>
-      <view class="guide-chip" bindtap="useExampleSkill">
-        <text class="chip-icon">⭐</text>
-        <text>能力使用指南</text>
-        <text class="chip-arrow">›</text>
-      </view>
-    </view>
-    <image class="hero-bear" src="../../images/xhaus/dog3.jpg" mode="aspectFill" />
-  </view>
-
-  <view class="ability-panel">
-    <view class="panel-heading">
+<view class="page">
+  <view class="nav-space" style="height: {{safeTop}}px;"></view>
+  <view class="panel">
+    <view class="head">
       <view>
-        <text class="panel-title">我的能力 ✨</text>
-        <text class="panel-subtitle">开启后，管家将为你提供更智能的服务</text>
+        <text class="eyebrow">SKILLS</text>
+        <text class="title">能力装载</text>
       </view>
-      <view class="manager-link" bindtap="toggleManager">{{showManager ? '收起' : '管理'}}</view>
+      <view class="pill" bindtap="useExampleSkill">示例</view>
     </view>
 
-    <view wx:for="{{skills}}" wx:key="name" class="ability-row" data-name="{{item.name}}" bindtap="openSkill" bindlongpress="deleteSkill">
-      <view class="ability-icon">{{item.icon}}</view>
-      <view class="ability-main">
-        <text class="ability-title">{{item.title}}</text>
-        <text class="ability-desc">{{item.description}}</text>
-      </view>
-      <switch checked="{{item.enabled}}" data-name="{{item.name}}" catchchange="toggleSkill" color="#ff6566" />
+    <input
+      class="field"
+      value="{{skillPath}}"
+      placeholder="服务器上的 Skill 目录，可留空"
+      placeholder-class="placeholder"
+      bindinput="onSkillPathInput"
+    />
+    <input
+      class="field"
+      value="{{skillName}}"
+      placeholder="Skill 名称，例如 travel-helper"
+      placeholder-class="placeholder"
+      bindinput="onSkillNameInput"
+    />
+    <textarea
+      class="skill-textarea"
+      value="{{skillContent}}"
+      placeholder="也可以直接粘贴 SKILL.md 内容创建 Skill"
+      placeholder-class="placeholder"
+      bindinput="onSkillContentInput"
+    />
+
+    <view class="switch-row">
+      <text>覆盖同名 Skill</text>
+      <switch checked="{{forceSkill}}" bindchange="onForceSkillChange" color="#d67a2a" />
     </view>
-    <view wx:if="{{loadingSkills}}" class="soft-empty">正在读取 Skill...</view>
-    <view wx:elif="{{!skills.length}}" class="soft-empty">还没有用户 Skill，点击“管理”添加第一个能力。</view>
 
-    <view class="more-title">更多能力 ✨</view>
-    <view class="more-note">按需开启，体验更多贴心服务</view>
-
-    <view wx:for="{{moreAbilities}}" wx:key="title" class="ability-row compact">
-      <view class="ability-icon">{{item.icon}}</view>
-      <view class="ability-main">
-        <text class="ability-title">{{item.title}}</text>
-        <text class="ability-desc">{{item.description}}</text>
-      </view>
-      <switch checked="{{item.enabled}}" data-title="{{item.title}}" bindchange="toggleAbility" color="#ff6566" />
+    <view class="primary {{installing ? 'disabled' : ''}}" bindtap="installSkill">
+      {{installing ? '装载中' : '添加 Skill'}}
     </view>
 
-    <view wx:if="{{showManager && skills.length}}" class="custom-skill-list">
-      <view wx:for="{{skills}}" wx:key="name" class="ability-row custom-skill">
-        <view class="ability-icon">{{item.icon}}</view>
-        <view class="ability-main" data-name="{{item.name}}" bindtap="openSkill">
-          <text class="ability-title">{{item.title}}</text>
-          <text class="ability-desc">{{item.description}}</text>
+    <scroll-view class="result" scroll-y="true">
+      <text>{{result}}</text>
+    </scroll-view>
+
+    <view class="section-title">已安装 Skill</view>
+    <view wx:if="{{loadingSkills}}" class="list-item muted">正在读取 Skill...</view>
+    <view wx:elif="{{!skills.length}}" class="list-item muted">暂无已安装 Skill。</view>
+    <view wx:else class="list">
+      <view wx:for="{{skills}}" wx:key="name" class="history-item">
+        <view class="history-main" data-name="{{item.name}}" bindtap="openSkill">
+          <text class="item-title">{{item.name}}</text>
+          <text class="item-meta">{{item.updated_at}}</text>
         </view>
-        <view class="remove-skill" data-name="{{item.name}}" catchtap="deleteSkill">删除</view>
+        <view class="delete-btn" data-name="{{item.name}}" catchtap="deleteSkill">删除</view>
       </view>
-    </view>
-
-    <view wx:if="{{showManager}}" class="install-card">
-      <view class="install-title">添加自定义能力</view>
-      <input
-        class="soft-input"
-        value="{{skillName}}"
-        placeholder="Skill 名称，例如 travel-helper"
-        placeholder-class="placeholder"
-        bindinput="onSkillNameInput"
-      />
-      <textarea
-        class="soft-textarea"
-        value="{{skillContent}}"
-        placeholder="也可以直接粘贴 SKILL.md 内容创建 Skill"
-        placeholder-class="placeholder"
-        bindinput="onSkillContentInput"
-      />
-      <view class="overwrite-row">
-        <text>覆盖同名 Skill</text>
-        <switch checked="{{forceSkill}}" bindchange="onForceSkillChange" color="#ff6566" />
-      </view>
-      <view class="coral-button {{installing ? 'disabled' : ''}}" bindtap="createSkill">
-        {{installing ? '创建中' : '添加 Skill'}}
-      </view>
-    </view>
-
-    <view class="developing-note">
-      <text class="note-light">💡</text>
-      <text>更多能力正在开发中，敬请期待～</text>
-      <image src="../../images/xhaus/dog5.jpg" mode="aspectFill" />
     </view>
   </view>
 </view>

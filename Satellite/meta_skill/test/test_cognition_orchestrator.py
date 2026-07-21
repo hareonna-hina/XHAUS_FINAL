@@ -151,11 +151,35 @@ def test_cognition_application_restores_all_documents_on_keyboard_interrupt() ->
         assert not (root / "AGENTS.md").exists()
 
 
+
+def test_cognition_proposal_accepts_one_explicit_preference() -> None:
+    snapshot = ContextSnapshot(
+        usage_habits=[
+            UsageHabit(
+                category="explicit_preference",
+                habit="I prefer cool weather in summer.",
+                confidence=1.0,
+                frequency=1,
+                first_seen_at="2026-07-16T00:00:00+00:00",
+                last_seen_at="2026-07-16T00:00:00+00:00",
+                evidence_ids=["direct-preference"],
+            )
+        ]
+    )
+    result = generate_cognition_proposal(snapshot, config=_config(min_confidence=0.99, min_evidence_count=9))
+    assert len(result.proposals) == 1
+    proposal = result.proposals[0]
+    assert proposal.target_document.value == "USER"
+    assert proposal.proposed_text == "- I prefer cool weather in summer."
+    assert proposal.metadata["signal_kind"] == "explicit_preference"
+
+
 def main() -> int:
     tests = [
         test_cognition_proposal_routes_stable_signals_and_is_deterministic,
         test_cognition_proposal_respects_thresholds_and_target_switches,
         test_cognition_proposal_ignores_rejected_and_superseded_habits,
+        test_cognition_proposal_accepts_one_explicit_preference,
         test_cognition_application_is_deduplicated_and_backed_up,
         test_cognition_application_restores_all_documents_on_keyboard_interrupt,
     ]

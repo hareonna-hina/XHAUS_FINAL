@@ -607,3 +607,41 @@ test("unknown Satellite failures keep raw diagnostics out of the user message", 
   assert.match(state.last_stderr, /secret-debug-line/);
   installNoChangesFake();
 });
+
+
+
+
+test("applyLatestProposal closes a duplicate cognition-only proposal as no changes", async () => {
+  const userId = "u_satellite_duplicate_cognition";
+  const { paths, proposal } = stageProposal(userId, {
+    skillName: "duplicate-cognition-skill",
+    cognitionContent: "User prefers concise answers.",
+  });
+  fs.rmSync(paths.stagedSkillsDir, { recursive: true, force: true });
+  proposal.new_skills = [];
+  proposal.staged_skills = [];
+  proposal.changes = proposal.changes.filter((change) => change.kind === "cognition");
+  writeFile(paths.proposalFile, JSON.stringify(proposal, null, 2));
+  const activeIdentityFile = path.join(paths.activeIdentityDir, "USER.md");
+  const existingIdentity = ["# USER", "", "- User prefers concise answers.", ""].join("\n");
+  writeFile(activeIdentityFile, existingIdentity);
+
+  const state = await satelliteService.applyLatestProposal({ userId });
+
+  assert.equal(state.status, "no_changes");
+  assert.equal(state.last_stderr, "");
+  assert.equal(fs.readFileSync(activeIdentityFile, "utf8"), existingIdentity);
+  assert.equal(satelliteService.getProposal(userId).status, "no_changes");
+  assert.equal(satelliteService.getProposal(userId).has_changes, false);
+  assert.deepEqual(satelliteService.getProposal(userId).changes, []);
+});
+
+
+test("no-action Satellite run does not create a summary report", async () => {
+  const userId = "u_satellite_no_change_report";
+  const state = await satelliteService.runNow({ force: true, reason: "report_test", userId, mode: "proposal" });
+
+  assert.equal(state.status, "no_changes");
+  const status = satelliteService.getStatus(userId);
+  assert.equal(status.report, null);
+});

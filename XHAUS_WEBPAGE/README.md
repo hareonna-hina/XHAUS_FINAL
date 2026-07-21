@@ -269,6 +269,8 @@ Satellite 自动总结可选配置：
 
 ```env
 DEEPSEEK_API_KEY=<set-in-local-env>
+# This explicitly permits redacted recent-history export to the external LLM.
+SATELLITE_ALLOW_NETWORK_EXPORT=true
 ```
 
 或者使用 OpenAI：

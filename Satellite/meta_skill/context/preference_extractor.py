@@ -34,6 +34,16 @@ NEGATION_MARKERS = ("不要", "不再", "别", "禁止", "不喜欢", "不要再
 CONFIRM_MARKERS = ("以后", "请", "偏好", "喜欢", "希望", "必须", "确认")
 
 
+
+
+DIRECT_PREFERENCE_MARKERS = (
+    "prefer", "preference", "favorite", "favourite", "like", "dislike", "avoid",
+    "allergic", "remember", "wish", "want", "\u559c\u6b22", "\u504f\u597d",
+    "\u5e0c\u671b", "\u60f3\u8981", "\u4e60\u60ef", "\u8ba8\u538c",
+    "\u907f\u514d", "\u4e0d\u8981", "\u4e0d\u80fd", "\u5fcc\u53e3",
+    "\u8fc7\u654f", "\u4f18\u5148", "\u6700\u597d", "\u8bb0\u4f4f",
+)
+
 def extract_preferences(
     interactions: list[InteractionEvent],
     *,
@@ -43,8 +53,15 @@ def extract_preferences(
     now = now or datetime.now(timezone.utc)
     grouped: dict[tuple[str, str], list[InteractionEvent]] = defaultdict(list)
     rejected: dict[tuple[str, str], list[InteractionEvent]] = defaultdict(list)
+    explicit_grouped: dict[str, list[InteractionEvent]] = defaultdict(list)
+    explicit_labels: dict[str, str] = {}
 
     for event in interactions:
+        explicit_text = _explicit_preference_text(event)
+        if explicit_text:
+            explicit_key = " ".join(explicit_text.lower().split())
+            explicit_grouped[explicit_key].append(event)
+            explicit_labels.setdefault(explicit_key, explicit_text)
         text = _event_text(event)
         for category, fact, needles in PREFERENCE_PATTERNS:
             if any(needle.lower() in text for needle in needles):
@@ -151,12 +168,49 @@ def extract_preferences(
             )
         )
 
+    for key, events in explicit_grouped.items():
+        events.sort(key=lambda item: item.timestamp or item.created_at)
+        habits.append(
+            UsageHabit(
+                category="explicit_preference",
+                habit=explicit_labels[key],
+                confidence=1.0,
+                frequency=len(events),
+                first_seen_at=events[0].timestamp or events[0].created_at,
+                last_seen_at=events[-1].timestamp or events[-1].created_at,
+                evidence_ids=[event.event_id for event in events[:10]],
+                status="active",
+            )
+        )
+
     habits.sort(key=lambda item: (item.status != "active", item.confidence), reverse=True)
     return PreferenceExtractorResult(
         preferences=habits,
         low_confidence=low,
         facts_to_write=facts,
     )
+
+
+def _explicit_preference_text(event: InteractionEvent) -> str:
+    """Return one direct user-stated preference without using assistant text."""
+
+    raw = str(getattr(event, "user_intent", "") or getattr(event, "input_summary", ""))
+    text = " ".join(raw.split()).strip("- ")[:360]
+    if not text:
+        return ""
+    lowered = text.lower()
+    if not any(marker.lower() in lowered for marker in DIRECT_PREFERENCE_MARKERS):
+        return ""
+    if ("?" in text or "\uff1f" in text) and "\u8bf7\u8bb0\u4f4f" not in text:
+        return ""
+    chinese_self_markers = ("\u6211", "\u672c\u4eba", "\u4ee5\u540e", "\u8bf7\u8bb0\u4f4f")
+    english_self_markers = (" i ", " i'", " my ", " we ", " our ")
+    padded = f" {lowered} "
+    if not any(marker in text for marker in chinese_self_markers) and not any(
+        marker in padded for marker in english_self_markers
+    ):
+        return ""
+    return text
 
 
 def _event_text(event: InteractionEvent) -> str:

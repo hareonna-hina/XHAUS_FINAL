@@ -9,6 +9,8 @@ MobileGym is a single Vite project, not a monorepo. Runtime code lives under `os
 | Command | Current behavior |
 |---|---|
 | `npm run dev` | Starts Vite on port `3000`, host `0.0.0.0`. |
+| `npm run dev:human` | Serves the existing `dist/` through Vite production preview, including `dist/web/index.html`, on loopback port `3003` by default. Run `npm run build` first. `MOBILEGYM_HUMAN_HOST` and `MOBILEGYM_HUMAN_PORT` override the listener; a non-loopback host requires `MOBILEGYM_HUMAN_TOKEN` unless the demo-only `MOBILEGYM_HUMAN_REQUIRE_TOKEN=0` override is explicit. |
+| `npm run check:human-demo -- --url=<origin>` | Opens `/web/index.html` in a fresh headless browser, boots the simulator, clicks WeChat, and fails if the human exploration path is not usable within the configured timeout. |
 | `npm run build` | Runs `vite build`. |
 | `npm run preview` | Runs `vite preview`. |
 | `npm run test` | Runs `vitest run`. |
@@ -16,6 +18,10 @@ MobileGym is a single Vite project, not a monorepo. Runtime code lives under `os
 | `npm run lint` | Runs ESLint on `os/` and `apps/`, then `scripts/lint_store_getters.mjs`. |
 | `npm run build:web-css` | Builds `web/tailwind.css` with the Tailwind CLI. |
 | `npm run watch:web-css` | Watches the standalone web CSS entry. |
+
+The Vite watcher ignores the repository-local `.venv` and generated run directories so restarting the demo does not consume file watchers on Python dependencies or benchmark output.
+
+Production builds copy the plain `web/` human-demo shell to `dist/web/`. The shell then embeds the bundled root simulator, so remote browsers download a small bundle set instead of the development ESM module graph.
 
 ## TypeScript
 
