@@ -561,10 +561,17 @@ async function chatViaBridge({ messages, metadata, providerModel, signal, onDelt
 async function chatCompletions(options) {
   let lastHttpError = null;
 
-  if (!options.providerModel && resolveChatCompletionsUrl()) {
+  if (resolveChatCompletionsUrl()) {
+    // 一键包的 Windows 环境可能禁止 Node 创建 Python 子进程。HTTP API 的
+    // model 只接受 openclaw 或 openclaw/<agentId>；具体 Provider 由内置
+    // 网关中该 Agent 的默认模型决定，不能传 xhaus-deepseek/... 等引用。
+    const httpOptions = {
+      ...options,
+      model: options.model || DEFAULT_MODEL,
+    };
     for (let attempt = 0; attempt <= RETRY_LIMIT; attempt += 1) {
       try {
-        return await chatViaHttp(options);
+        return await chatViaHttp(httpOptions);
       } catch (err) {
         if (options.signal && options.signal.aborted) {
           throw err;

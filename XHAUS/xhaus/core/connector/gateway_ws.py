@@ -41,7 +41,7 @@ _CONNECT_PROFILES: dict[ConnectionProfile, dict[str, Any]] = {
     "chat": {
         "id": "cli",
         "mode": "cli",
-        "scopes": ["operator.read", "operator.write"],
+        "scopes": ["operator.read", "operator.write", "operator.admin"],
     },
 }
 

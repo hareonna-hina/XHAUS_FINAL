@@ -8,3 +8,5 @@
 fastapi>=0.115.9
 uvicorn[standard]>=0.34.2
 pydantic>=2.10.3
+# Windows 的 Python 虚拟环境没有系统时区数据库；模拟世界使用 Asia/Shanghai。
+tzdata>=2024.1
