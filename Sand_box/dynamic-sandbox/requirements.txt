@@ -1,12 +1,11 @@
-# 动态模拟沙盒后端 · 依赖清单
-# 环境已全局安装这些包 (Python 3.13.5 anaconda)，此文件仅留痕 + 便于他人复现。
-# 安装: python3 -m pip install -r requirements.txt
+# Dynamic sandbox backend dependencies.
+# Install: python3 -m pip install -r requirements.txt
 #
-# 已核实的实际版本: fastapi==0.115.9, uvicorn==0.34.2, pydantic==2.10.3
-# 这里写"版本下限" (>=)，保证拿到带 lifespan / pydantic v2 语法的版本即可。
+# Verified versions: fastapi==0.115.9, uvicorn==0.34.2, pydantic==2.10.3
+# Minimum versions keep lifespan and Pydantic v2 syntax available.
 
 fastapi>=0.115.9
 uvicorn[standard]>=0.34.2
 pydantic>=2.10.3
-# Windows 的 Python 虚拟环境没有系统时区数据库；模拟世界使用 Asia/Shanghai。
+# Windows virtual environments need the IANA timezone database for Asia/Shanghai.
 tzdata>=2024.1

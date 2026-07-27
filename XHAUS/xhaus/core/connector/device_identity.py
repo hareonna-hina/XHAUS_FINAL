@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -29,6 +30,9 @@ class DeviceAuthToken:
 
 
 def openclaw_state_dir() -> Path:
+    override = os.environ.get("OPENCLAW_STATE_DIR", "").strip()
+    if override:
+        return Path(override).expanduser()
     return Path.home() / ".openclaw"
 
 

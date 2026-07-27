@@ -227,7 +227,17 @@ class GatewayWsClient:
             identity = load_device_identity()
             device_auth = load_device_auth_token(self._role)
             if device_auth and device_auth.scopes:
-                scopes = list(device_auth.scopes)
+                granted = set(device_auth.scopes)
+                requested = set(scopes)
+                if requested.issubset(granted) or "operator.admin" in granted:
+                    scopes = list(device_auth.scopes)
+                elif self._token:
+                    # A stale/limited device token (commonly
+                    # ``operator.pairing`` after first boot) must not downgrade
+                    # a gateway-token-authenticated chat request forever.
+                    # Request the intended chat scopes so the launcher can
+                    # approve the scope upgrade, signing with the gateway token.
+                    device_auth = None
 
         auth_dict, signature_token, preferred_scopes = resolve_connect_auth(
             gateway_token=self._token,

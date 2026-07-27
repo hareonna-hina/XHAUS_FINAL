@@ -6,6 +6,8 @@
     python launcher.py start    安装依赖并启动全部服务
     python launcher.py stop     停止由本脚本启动的全部服务
     python launcher.py status   查看各服务运行状态
+    python launcher.py doctor   检查发布包、运行环境、端口与本地配置
+    python launcher.py --version
 
 服务与端口:
     dynamic-sandbox  http://127.0.0.1:8787   生活沙盒 (FastAPI)
@@ -22,6 +24,7 @@
 """
 
 import json
+import hashlib
 import os
 import re
 import secrets
@@ -30,7 +33,9 @@ import socket
 import subprocess
 import sys
 import time
+import traceback
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 try:
@@ -41,6 +46,9 @@ except Exception:
 
 ROOT = Path(__file__).resolve().parent
 RUN_DIR = ROOT / ".run" / "launcher"
+LAUNCH_LOG = RUN_DIR / "launcher.log"
+VERSION_FILE = ROOT / "VERSION"
+APP_VERSION = VERSION_FILE.read_text(encoding="utf-8").strip() if VERSION_FILE.exists() else "dev"
 # 动态沙盒原本的默认目录是 ~/.openclaw。作为一键包运行时，所有可写状态
 # 必须留在项目内，避免与用户已安装的 OpenClaw 争用同一份快照/上下文文件。
 SANDBOX_RUNTIME = ROOT / "sandbox_runtime"
@@ -77,12 +85,26 @@ DEMO_KEYS_FILE = ROOT / "demo-llm.env"
 _NODE_CHILD_PROCESS_SUPPORTED = None
 
 
+def append_launcher_log(level, msg):
+    """Best-effort persistent diagnostics for double-click users."""
+    try:
+        RUN_DIR.mkdir(parents=True, exist_ok=True)
+        timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
+        with LAUNCH_LOG.open("a", encoding="utf-8", newline="\n") as handle:
+            for line in str(msg).splitlines() or [""]:
+                handle.write(f"{timestamp} [{level}] {line}\n")
+    except OSError:
+        pass
+
+
 def info(msg):
     print(f"[XHAUS] {msg}", flush=True)
+    append_launcher_log("INFO", msg)
 
 
 def die(msg):
     print(f"\n[XHAUS][错误] {msg}", flush=True)
+    append_launcher_log("ERROR", msg)
     sys.exit(1)
 
 
@@ -103,6 +125,65 @@ def http_ok(url, timeout=3):
 NPM_MIRROR = "https://registry.npmmirror.com"
 PYPI_MIRROR = "https://pypi.tuna.tsinghua.edu.cn/simple"
 PLAYWRIGHT_MIRROR = "https://cdn.npmmirror.com/binaries/playwright"
+PYTHON_IMPORT_PROBE = "import fastapi, uvicorn, pydantic, websocket, yaml, openai, playwright"
+
+
+def file_fingerprint(paths, *extra):
+    digest = hashlib.sha256()
+    for path in paths:
+        path = Path(path)
+        digest.update(str(path.relative_to(ROOT)).replace("\\", "/").encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    for value in extra:
+        digest.update(str(value).encode("utf-8"))
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def read_json(path):
+    try:
+        parsed = json.loads(Path(path).read_text(encoding="utf-8"))
+        return parsed if isinstance(parsed, dict) else {}
+    except (OSError, json.JSONDecodeError, TypeError):
+        return {}
+
+
+def write_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def check_release_layout():
+    required = [
+        ROOT / "launcher.py",
+        ROOT / "XHAUS_WEBPAGE" / "backend" / "package.json",
+        ROOT / "XHAUS_MINIPROGRAMM" / "backend" / "package.json",
+        ROOT / "mobilegym" / "package.json",
+        SANDBOX_DIR / "requirements.txt",
+        XHAUS_DIR / "requirements.txt",
+    ]
+    missing = [str(path.relative_to(ROOT)) for path in required if not path.is_file()]
+    if missing:
+        die(
+            "发布包不完整，缺少以下文件：\n  - "
+            + "\n  - ".join(missing)
+            + "\n请重新下载 v4 Release 中的完整 XHAUS-v4.zip，"
+              "不要使用 GitHub 自动生成的 Source code 压缩包。"
+        )
+    try:
+        RUN_DIR.mkdir(parents=True, exist_ok=True)
+        probe = RUN_DIR / ".write-test"
+        probe.write_text("ok", encoding="ascii")
+        probe.unlink()
+    except OSError as exc:
+        die(
+            f"项目目录不可写：{ROOT}\n{exc}\n"
+            "请先完整解压到桌面或 D 盘普通目录后再启动；不要直接在 ZIP 内运行，"
+            "也不要放在 Program Files 等受保护目录。"
+        )
 
 
 def run(cmd, cwd=None, env=None, check=True, capture=False):
@@ -110,7 +191,9 @@ def run(cmd, cwd=None, env=None, check=True, capture=False):
     if IS_WIN:
         cmd = ["cmd", "/c"] + cmd
     proc = subprocess.run(cmd, cwd=str(cwd) if cwd else None, env=env,
-                          capture_output=capture, text=capture)
+                          capture_output=capture, text=capture,
+                          encoding="utf-8" if capture else None,
+                          errors="replace" if capture else None)
     if check and proc.returncode != 0:
         detail = f"\n{proc.stderr[-800:]}" if capture and proc.stderr else ""
         die(f"命令执行失败 (exit {proc.returncode}): {' '.join(map(str, cmd))}{detail}")
@@ -119,11 +202,39 @@ def run(cmd, cwd=None, env=None, check=True, capture=False):
 
 def npm_install(cmd, cwd=None, env=None):
     """npm 安装: 官方源失败时自动切换国内镜像 (npmmirror) 重试。"""
-    proc = run(cmd, cwd=cwd, env=env, check=False)
+    proc = run(cmd, cwd=cwd, env=env, check=False, capture=True)
+    if proc.stdout:
+        print(proc.stdout.rstrip(), flush=True)
     if proc.returncode == 0:
-        return
+        return True
+    first_detail = "\n".join(
+        part.strip() for part in (proc.stdout, proc.stderr) if part and part.strip()
+    )
+    if re.search(r"\b(EPERM|EBUSY)\b|operation not permitted|resource busy", first_detail, re.I):
+        die(
+            "npm 依赖文件正在被运行中的服务或安全软件占用。\n"
+            "请先双击“一键停止.bat”，确认 Node 进程已退出后重新启动。\n"
+            f"详细信息：\n{first_detail[-1200:]}"
+        )
     info("npm 官方源安装失败，切换国内镜像 (registry.npmmirror.com) 重试 ...")
-    run(cmd + ["--registry", NPM_MIRROR], cwd=cwd, env=env)
+    retry = run(
+        cmd + ["--registry", NPM_MIRROR],
+        cwd=cwd,
+        env=env,
+        check=False,
+        capture=True,
+    )
+    if retry.stdout:
+        print(retry.stdout.rstrip(), flush=True)
+    if retry.returncode != 0:
+        detail = "\n".join(
+            part.strip() for part in (retry.stdout, retry.stderr) if part and part.strip()
+        )
+        die(
+            f"npm 官方源和国内镜像均安装失败 (exit {retry.returncode})。"
+            f"\n{detail[-1200:]}"
+        )
+    return True
 
 
 def spawn(name, cmd, cwd, env=None):
@@ -137,23 +248,125 @@ def spawn(name, cmd, cwd, env=None):
                                    | getattr(subprocess, "CREATE_NO_WINDOW", 0))
     else:
         kwargs["start_new_session"] = True
-    proc = subprocess.Popen(cmd, **kwargs)
+    try:
+        proc = subprocess.Popen(cmd, **kwargs)
+    finally:
+        log.close()
     (RUN_DIR / f"{name}.pid").write_text(str(proc.pid), encoding="utf-8")
     return proc
 
 
-def wait_http(name, url, timeout=90):
+def log_tail(name, limit=1600):
+    try:
+        data = (RUN_DIR / f"{name}.log").read_bytes()[-limit:]
+        return data.decode("utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def wait_http(name, url, timeout=90, process=None):
     start = time.time()
     while time.time() - start < timeout:
         if http_ok(url):
             info(f"{name} 就绪: {url}")
             return True
+        if process is not None and process.poll() is not None:
+            detail = log_tail(name)
+            info(
+                f"{name} 启动后立即退出 (exit {process.returncode})。"
+                + (f"\n最后日志：\n{detail}" if detail else "")
+            )
+            return False
         time.sleep(1)
+    detail = log_tail(name)
+    if detail:
+        info(f"{name} 在 {timeout} 秒内未就绪。最后日志：\n{detail}")
     return False
 
 
 def node_bin(tool):
     return shutil.which(tool)
+
+
+def windows_listening_pids(port):
+    if not IS_WIN:
+        return []
+    try:
+        listing = subprocess.run(
+            ["netstat", "-ano", "-p", "tcp"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    pids = []
+    for line in listing.splitlines():
+        if "LISTENING" not in line:
+            continue
+        columns = line.split()
+        if len(columns) >= 5 and columns[1].endswith(f":{port}") and columns[-1].isdigit():
+            pids.append(int(columns[-1]))
+    return list(dict.fromkeys(pids))
+
+
+def windows_process_command_line(pid):
+    if not IS_WIN:
+        return ""
+    try:
+        probe = subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                f"(Get-CimInstance Win32_Process -Filter 'ProcessId = {int(pid)}').CommandLine",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        )
+        return probe.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def port_owner_detail(port):
+    """Return a best-effort owner description without killing anything."""
+    if IS_WIN:
+        try:
+            pids = windows_listening_pids(port)
+            if not pids:
+                return ""
+            pid = str(pids[0])
+            task = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=10,
+            ).stdout.strip()
+            image = task.split('","', 1)[0].strip('"') if task else "未知进程"
+            return f"占用者: {image} (PID {pid})"
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    try:
+        result = subprocess.run(
+            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        )
+        rows = result.stdout.strip().splitlines()
+        return f"占用者: {rows[1]}" if len(rows) > 1 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def node_child_process_supported(node):
@@ -242,9 +455,14 @@ def check_prereqs():
         die(f"Node.js 版本过低 ({out})，需要 18+ (推荐 22+)。")
     if major < 22:
         info(f"提示: 当前 Node {out}，mobilegym 官方建议 22+，一般仍可运行。")
+    if major % 2 == 1:
+        info(f"提示: 当前 Node {out} 为非 LTS 主版本；公开 Release 推荐使用 Node 22 或 24 LTS。")
     if not node_bin("npm"):
         die("未找到 npm，请重新安装 Node.js。")
-    info(f"环境检查通过: Python {sys.version.split()[0]} / Node {out}")
+    info(
+        f"环境检查通过: XHAUS {APP_VERSION} / "
+        f"Python {sys.version.split()[0]} ({sys.executable}) / Node {out}"
+    )
 
 
 def check_lfs_assets():
@@ -260,27 +478,122 @@ def check_lfs_assets():
         pass
 
 
+def venv_healthy():
+    if not VENV_PY.is_file():
+        return False
+    try:
+        probe = subprocess.run(
+            [str(VENV_PY), "-c", "import sys; print(sys.version_info[:2])"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+        )
+        return probe.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def remove_broken_venv():
+    try:
+        resolved = VENV_DIR.resolve()
+        if resolved.parent != ROOT.resolve() or resolved.name != ".venv":
+            die(f"拒绝清理非项目虚拟环境目录：{resolved}")
+        shutil.rmtree(resolved)
+    except OSError as exc:
+        die(
+            f"检测到损坏的 .venv，但无法自动清理：{exc}\n"
+            "请先双击“一键停止.bat”，关闭占用该目录的 Python 进程后重试。"
+        )
+
+
+def python_imports_ok(env):
+    try:
+        return subprocess.run(
+            [str(VENV_PY), "-c", PYTHON_IMPORT_PROBE],
+            env=env,
+            timeout=30,
+            capture_output=True,
+        ).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def ensure_venv():
-    if not VENV_PY.exists():
+    # pip decodes requirements files with the Windows locale by default.
+    # Force UTF-8 mode for both double-click and direct launcher.py usage.
+    pip_env = os.environ.copy()
+    pip_env["PYTHONUTF8"] = "1"
+    pip_env["PYTHONIOENCODING"] = "utf-8"
+    pip_env["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
+
+    for requirement in REQUIREMENTS:
+        if not requirement.is_file():
+            die(f"缺少 Python 依赖清单：{requirement.relative_to(ROOT)}")
+
+    if VENV_DIR.exists() and not venv_healthy():
+        info("检测到损坏或已失效的 .venv，正在自动重建 ...")
+        remove_broken_venv()
+
+    if not VENV_PY.is_file():
         info("创建 Python 虚拟环境 .venv ...")
         rc = subprocess.run([sys.executable, "-m", "venv", str(VENV_DIR)]).returncode
         if rc != 0:
-            die("创建虚拟环境失败。")
-    args = [str(VENV_PY), "-m", "pip", "install", "-q", "--disable-pip-version-check"]
+            die(
+                "创建虚拟环境失败。请确认当前目录可写，并在 Python 安装器中启用 pip/venv。"
+            )
+    if not venv_healthy():
+        die("虚拟环境创建后仍无法运行；请把项目移动到较短的纯英文路径后重试。")
+
+    fingerprint = file_fingerprint(
+        REQUIREMENTS,
+        f"python={sys.version_info.major}.{sys.version_info.minor}",
+        "extra=requests",
+    )
+    stamp_path = VENV_DIR / ".xhaus-deps.json"
+    stamp = read_json(stamp_path)
+    if stamp.get("fingerprint") == fingerprint and python_imports_ok(pip_env):
+        info("Python 依赖未变化且校验通过，跳过安装。")
+        ensure_playwright_chromium()
+        return
+
+    args = [
+        str(VENV_PY),
+        "-m",
+        "pip",
+        "install",
+        "-q",
+        "--disable-pip-version-check",
+        "--prefer-binary",
+        "--retries",
+        "2",
+        "--timeout",
+        "20",
+    ]
     for req in REQUIREMENTS:
         args += ["-r", str(req)]
     args += ["requests"]  # bench_env 代码依赖但其 requirements.txt 未列出
     info("安装 Python 依赖 (fastapi / uvicorn / websocket-client 等) ...")
-    rc = subprocess.run(args).returncode
+    rc = subprocess.run(args, env=pip_env).returncode
     if rc != 0:
         info("PyPI 官方源安装失败，切换国内镜像 (清华源) 重试 ...")
-        rc = subprocess.run(args + ["-i", PYPI_MIRROR]).returncode
-    verify = subprocess.run([str(VENV_PY), "-c",
-                             "import fastapi, uvicorn, pydantic, websocket, yaml"]).returncode
-    if verify != 0:
-        if rc != 0:
-            die("Python 依赖安装失败，请检查网络后重试。")
-        die("Python 依赖校验失败。")
+        rc = subprocess.run(args + ["-i", PYPI_MIRROR], env=pip_env).returncode
+    if rc != 0:
+        die(
+            "Python 依赖安装失败。请检查网络、代理或杀毒软件后重试；"
+            f"诊断日志：{LAUNCH_LOG}"
+        )
+    if not python_imports_ok(pip_env):
+        die("Python 依赖安装完成但导入校验失败，请运行 doctor.bat 查看诊断信息。")
+    write_json(
+        stamp_path,
+        {
+            "version": APP_VERSION,
+            "fingerprint": fingerprint,
+            "python": sys.version.split()[0],
+        },
+    )
     info("Python 依赖就绪。")
     ensure_playwright_chromium()
 
@@ -307,21 +620,99 @@ def ensure_playwright_chromium():
         info("警告: Chromium 安装失败，MobileGym GUI 执行不可用（其余功能不受影响）。")
 
 
+def npm_tree_ok(path, env):
+    """Validate an existing pre-v4 node_modules without mutating it."""
+    try:
+        result = run(
+            ["npm", "ls", "--depth=0", "--silent"],
+            cwd=path,
+            env=env,
+            check=False,
+            capture=True,
+        )
+        return result.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def ensure_npm_deps():
     jobs = [
-        ("Web 后端", WEB_BACKEND, {}),
-        ("小程序后端", MINI_BACKEND, {}),
-        ("mobilegym", MOBILEGYM_DIR, {"PUPPETEER_SKIP_DOWNLOAD": "1"}),
+        ("Web 后端", WEB_BACKEND, {}, Path("express/package.json")),
+        ("小程序后端", MINI_BACKEND, {}, Path("express/package.json")),
+        (
+            "mobilegym",
+            MOBILEGYM_DIR,
+            {"PUPPETEER_SKIP_DOWNLOAD": "1"},
+            Path("vite/bin/vite.js"),
+        ),
     ]
-    for label, path, extra_env in jobs:
-        if (path / "node_modules").exists():
-            info(f"{label} npm 依赖已存在，跳过安装。")
+    node_version = subprocess.run(
+        [node_bin("node"), "--version"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    ).stdout.strip()
+    for label, path, extra_env, verify_rel in jobs:
+        package_lock = path / "package-lock.json"
+        package_json = path / "package.json"
+        source = package_lock if package_lock.is_file() else package_json
+        if not source.is_file():
+            die(f"{label} 缺少 {source.name}，发布包不完整。")
+        fingerprint = file_fingerprint([source], f"node={node_version}")
+        node_modules = path / "node_modules"
+        stamp_path = node_modules / ".xhaus-deps.json"
+        stamp = read_json(stamp_path)
+        if (
+            (node_modules / verify_rel).is_file()
+            and stamp.get("fingerprint") == fingerprint
+        ):
+            info(f"{label} npm 依赖未变化且校验通过，跳过安装。")
             continue
         env = os.environ.copy()
         env.update(extra_env)
+        if (
+            (node_modules / verify_rel).is_file()
+            and not stamp.get("fingerprint")
+            and npm_tree_ok(path, env)
+        ):
+            write_json(
+                stamp_path,
+                {
+                    "version": APP_VERSION,
+                    "fingerprint": fingerprint,
+                    "node": node_version,
+                    "adopted": True,
+                },
+            )
+            info(f"{label} 旧版 npm 依赖校验通过，已升级指纹并跳过重装。")
+            continue
+        if node_modules.exists():
+            info(f"检测到 {label} npm 依赖不完整、过期或 Node 版本已变化，正在修复 ...")
         sub = "ci" if (path / "package-lock.json").exists() else "install"
         info(f"安装 {label} npm 依赖 (npm {sub}) ...")
-        npm_install(["npm", sub, "--no-audit", "--no-fund"], cwd=path, env=env)
+        npm_install(
+            [
+                "npm",
+                sub,
+                "--no-audit",
+                "--no-fund",
+                "--fetch-retries=2",
+                "--fetch-timeout=60000",
+            ],
+            cwd=path,
+            env=env,
+        )
+        if not (node_modules / verify_rel).is_file():
+            die(f"{label} npm 安装结束但关键文件缺失：node_modules/{verify_rel}")
+        write_json(
+            stamp_path,
+            {
+                "version": APP_VERSION,
+                "fingerprint": fingerprint,
+                "node": node_version,
+            },
+        )
 
 
 def ensure_mobilegym_data():
@@ -378,6 +769,8 @@ def oc_env():
     env = os.environ.copy()
     env["OPENCLAW_STATE_DIR"] = str(OC_STATE)
     env["OPENCLAW_CONFIG_PATH"] = str(OC_CONFIG)
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     return env
 
 
@@ -391,14 +784,35 @@ def oc_cli(args, capture=True, check=False):
 
 
 def ensure_bundled_openclaw():
-    if OC_MJS.exists():
-        info("内置 OpenClaw 已安装，跳过下载。")
+    package_json = OC_RUNTIME / "node_modules" / "openclaw" / "package.json"
+    installed = str(read_json(package_json).get("version") or "")
+    if OC_MJS.is_file() and installed == OPENCLAW_VERSION:
+        info(f"内置 OpenClaw {installed} 已安装且校验通过，跳过下载。")
         return
-    info(f"下载内置 OpenClaw {OPENCLAW_VERSION}（约 360MB，仅首次需要）...")
+    if OC_RUNTIME.exists():
+        info(
+            "检测到内置 OpenClaw 不完整或版本不匹配"
+            f"（当前 {installed or '未知'}，需要 {OPENCLAW_VERSION}），正在修复 ..."
+        )
+    else:
+        info(f"下载内置 OpenClaw {OPENCLAW_VERSION}（约 360MB，仅首次需要）...")
     OC_RUNTIME.mkdir(parents=True, exist_ok=True)
-    npm_install(["npm", "install", "--prefix", str(OC_RUNTIME),
-                 f"openclaw@{OPENCLAW_VERSION}", "--no-audit", "--no-fund"], cwd=ROOT)
-    if not OC_MJS.exists():
+    npm_install(
+        [
+            "npm",
+            "install",
+            "--prefix",
+            str(OC_RUNTIME),
+            f"openclaw@{OPENCLAW_VERSION}",
+            "--no-audit",
+            "--no-fund",
+            "--fetch-retries=2",
+            "--fetch-timeout=60000",
+        ],
+        cwd=ROOT,
+    )
+    installed = str(read_json(package_json).get("version") or "")
+    if not OC_MJS.is_file() or installed != OPENCLAW_VERSION:
         die("内置 OpenClaw 安装失败，请检查网络后重试。")
 
 
@@ -682,8 +1096,10 @@ def services():
 
 def cmd_start():
     print("=" * 56)
-    print("  XHAUS 本地 Demo 一键启动")
+    print(f"  XHAUS {APP_VERSION} 本地 Demo 一键启动")
     print("=" * 56)
+    append_launcher_log("START", f"start requested; root={ROOT}; python={sys.executable}")
+    check_release_layout()
     check_prereqs()
     stop_legacy_mobilegym_fallback()
     check_lfs_assets()
@@ -719,17 +1135,30 @@ def cmd_start():
         # 否则已有系统 OpenClaw 时后端仍会误连到系统网关。
         service_env.update(gateway_env_updates(token))
 
+    started = {}
     for svc in services():
         if http_ok(svc["health"]):
             info(f"{svc['name']} 已在运行 (端口 {svc['port']})，跳过。")
             continue
         if port_open(svc["port"]):
+            owner = port_owner_detail(svc["port"])
             die(f"端口 {svc['port']} 被其他程序占用，无法启动 {svc['name']}。\n"
+                f"{owner + chr(10) if owner else ''}"
                 f"请先关闭占用端口的程序，或运行: python launcher.py stop")
         info(f"启动 {svc['name']} (端口 {svc['port']}) ...")
-        spawn(svc["name"], svc["cmd"], svc["cwd"], env=service_env)
+        started[svc["name"]] = spawn(
+            svc["name"], svc["cmd"], svc["cwd"], env=service_env
+        )
 
-    failed = [s["name"] for s in services() if not wait_http(s["name"], s["health"])]
+    failed = [
+        svc["name"]
+        for svc in services()
+        if not wait_http(
+            svc["name"],
+            svc["health"],
+            process=started.get(svc["name"]),
+        )
+    ]
     if failed:
         die(f"以下服务未能就绪: {', '.join(failed)}。"
             f"日志见 {RUN_DIR}/<服务名>.log")
@@ -847,6 +1276,20 @@ def cmd_stop():
         pid_file.unlink(missing_ok=True)
         stopped.append(name)
     OC_OWNER_FILE.unlink(missing_ok=True)
+    # PID files can be lost after an interrupted upgrade or manual cleanup.
+    # Recover only listeners whose command line explicitly points inside this
+    # release directory; never kill an unrelated process merely by port.
+    if IS_WIN:
+        root_marker = str(ROOT).lower()
+        for svc in services():
+            for pid in windows_listening_pids(svc["port"]):
+                command_line = windows_process_command_line(pid)
+                if root_marker not in command_line.lower():
+                    continue
+                kill_pid(pid)
+                orphan_name = f"{svc['name']} (recovered PID {pid})"
+                if orphan_name not in stopped:
+                    stopped.append(orphan_name)
     if stopped:
         info(f"已停止: {', '.join(sorted(stopped))}")
     time.sleep(1)
@@ -868,6 +1311,66 @@ def cmd_status():
         print(f"  {name:<18} 端口 {port:<6} {state}")
 
 
+def cmd_doctor():
+    print("=" * 64)
+    print(f"  XHAUS {APP_VERSION} 发布包诊断")
+    print("=" * 64)
+    print(f"  项目目录: {ROOT}")
+    print(f"  当前 Python: {sys.version.split()[0]} ({sys.executable})")
+    print(f"  Python UTF-8: {sys.flags.utf8_mode == 1}")
+
+    fatal = False
+    required = [
+        ROOT / "launcher.py",
+        WEB_BACKEND / "package.json",
+        MINI_BACKEND / "package.json",
+        MOBILEGYM_DIR / "package.json",
+        *REQUIREMENTS,
+    ]
+    for path in required:
+        exists = path.is_file()
+        fatal = fatal or not exists
+        print(f"  [{'OK' if exists else '缺失'}] {path.relative_to(ROOT)}")
+
+    node = node_bin("node")
+    npm = node_bin("npm")
+    print(f"  [{'OK' if node else '缺失'}] Node.js: {node or '未找到'}")
+    print(f"  [{'OK' if npm else '缺失'}] npm: {npm or '未找到'}")
+    fatal = fatal or not node or not npm or sys.version_info < (3, 10)
+    if node:
+        result = subprocess.run(
+            [node, "--version"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        print(f"       Node 版本: {result.stdout.strip() or '无法读取'}")
+
+    print(f"  [{'OK' if venv_healthy() else '未就绪'}] .venv")
+    configured = read_env_file(DEMO_KEYS_FILE)
+    key_count = sum(1 for key, value in configured.items() if key.endswith("_API_KEY") and value)
+    print(f"  [信息] 本地模型 Key 数量: {key_count}（仅显示数量，不输出内容）")
+    for svc in services():
+        if http_ok(svc["health"]):
+            state = "HTTP 正常"
+        elif port_open(svc["port"]):
+            state = "端口被占用"
+            owner = port_owner_detail(svc["port"])
+            if owner:
+                state += f"；{owner}"
+        else:
+            state = "未运行"
+        print(f"  [端口 {svc['port']}] {svc['name']}: {state}")
+    gateway_state = "运行中" if port_open(GATEWAY_PORT) else "未运行"
+    print(f"  [端口 {GATEWAY_PORT}] openclaw-gateway: {gateway_state}")
+    print(f"  日志目录: {RUN_DIR}")
+    print("=" * 64)
+    if fatal:
+        die("诊断发现必要文件或运行环境缺失。")
+    info("基础诊断通过。若服务尚未运行，请重新双击一键启动。")
+
+
 def main():
     action = sys.argv[1] if len(sys.argv) > 1 else "start"
     if action == "start":
@@ -876,10 +1379,26 @@ def main():
         cmd_stop()
     elif action == "status":
         cmd_status()
+    elif action == "doctor":
+        cmd_doctor()
+    elif action in {"--version", "-V", "version"}:
+        print(APP_VERSION)
     else:
         print(__doc__)
         sys.exit(1)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        die("操作已由用户取消。")
+    except SystemExit:
+        raise
+    except Exception as exc:
+        append_launcher_log("CRASH", traceback.format_exc())
+        die(
+            f"启动器遇到未预期错误：{exc}\n"
+            f"完整堆栈已保存到：{LAUNCH_LOG}\n"
+            "请运行 doctor.bat，并将该日志一并反馈。"
+        )

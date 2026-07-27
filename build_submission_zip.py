@@ -1,64 +1,271 @@
 #!/usr/bin/env python3
-"""构建作品提交包（XHAUS.zip）。
+"""Build and validate the public XHAUS Release asset.
 
-用 Python zipfile 而非系统 zip 命令：强制 UTF-8 文件名标志，
-避免 Windows 解压时中文文件名乱码。在仓库根目录执行：
+Examples:
+    python build_submission_zip.py --check
+    python build_submission_zip.py
 
-    python3 build_submission_zip.py
-
-产物生成在仓库上一级目录。
+The archive intentionally excludes local credentials, dependency folders,
+runtime state, caches, and logs. It writes a versioned ZIP plus SHA-256 files
+to ``dist/``.
 """
+
+from __future__ import annotations
+
+import argparse
+import hashlib
 import os
+import sys
 import zipfile
+from pathlib import Path, PurePosixPath
 
-SRC = os.path.dirname(os.path.abspath(__file__))
-PARENT = os.path.dirname(SRC)
-FOLDER = os.path.basename(SRC)
-OUT = os.path.join(PARENT, "XHAUS.zip")
 
-SKIP_DIR_SUFFIXES = (
-    "mobilegym/node_modules",
-    "XHAUS_WEBPAGE/backend/node_modules",
-    "XHAUS_MINIPROGRAMM/backend/node_modules",
-    "openclaw_runtime/state",
-    "mobilegym/runs",
+ROOT = Path(__file__).resolve().parent
+DIST = ROOT / "dist"
+VERSION_FILE = ROOT / "VERSION"
+GITHUB_ASSET_LIMIT = 2 * 1024**3
+SAFETY_LIMIT = int(1.9 * 1024**3)
+
+REQUIRED_FILES = (
+    Path("VERSION"),
+    Path("launcher.py"),
+    Path("一键启动.bat"),
+    Path("start.bat"),
+    Path("一键停止.bat"),
+    Path("stop.bat"),
+    Path("doctor.bat"),
+    Path("QUICKSTART.md"),
+    Path("demo-llm.env.example"),
+    Path("Sand_box/dynamic-sandbox/requirements.txt"),
+    Path("XHAUS/requirements.txt"),
+    Path("Satellite/requirements.txt"),
+    Path("mobilegym/bench_env/requirements.txt"),
+    Path("XHAUS_WEBPAGE/backend/package-lock.json"),
+    Path("XHAUS_MINIPROGRAMM/backend/package-lock.json"),
+    Path("mobilegym/package-lock.json"),
 )
+
 SKIP_DIR_NAMES = {
-    ".git", ".tools", ".venv", ".run", ".vite",
-    "openclaw_runtime", "sandbox_runtime", "server_runtime",
+    ".git",
+    ".tools",
+    ".venv",
+    ".run",
+    ".vite",
+    ".cache",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    "__pycache__",
+    "node_modules",
+    "openclaw_runtime",
+    "sandbox_runtime",
+    "server_runtime",
+    "runs",
+    "reports",
+    "dist",
+    "build",
 }
 
-def skip_dir(rel):
-    rel = rel.replace(os.sep, "/")
-    if any(rel.endswith(s) for s in SKIP_DIR_SUFFIXES):
-        return True
-    # 发布时可能在源码目录中建立临时 Git 克隆；这些内容不属于一键包。
-    if os.path.basename(rel).startswith(".release-v3"):
-        return True
-    return os.path.basename(rel) in SKIP_DIR_NAMES
+SKIP_FILE_NAMES = {
+    ".DS_Store",
+    "Thumbs.db",
+    "Desktop.ini",
+    "demo-llm.env",
+    "project.private.config.json",
+}
 
-def skip_file(rel, name):
-    if name == ".DS_Store" or name.startswith("~$"):
-        return True
-    if name.endswith((".log", ".sqlite", ".sqlite3", ".db")):
-        return True
-    return rel.replace(os.sep, "/").endswith("backend/.env")
+SKIP_SUFFIXES = (
+    ".log",
+    ".sqlite",
+    ".sqlite3",
+    ".db",
+    ".pyc",
+    ".pyo",
+)
 
-count = 0
-with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-    for base, dirs, files in os.walk(SRC):
-        rel_base = os.path.relpath(base, PARENT)
-        dirs[:] = [d for d in dirs if not skip_dir(os.path.join(rel_base, d))]
-        for f in sorted(files):
-            rel = os.path.join(rel_base, f)
-            if skip_file(rel, f):
-                continue
-            z.write(os.path.join(base, f), rel)
-            count += 1
+LFS_HEADER = b"version https://git-lfs.github.com/spec/v1"
 
-size = os.path.getsize(OUT)
-print(f"folder: {FOLDER}")
-print(f"files: {count}")
-print(f"size: {size:,} bytes = {size/1024**3:.2f} GiB = {size/10**9:.2f} GB")
-print("1.7GB limit:", "OK" if size < 1.7 * 10**9 else "OVER")
-print(f"output: {OUT}")
+
+def normalize_version(value: str) -> str:
+    version = value.strip()
+    if not version:
+        raise ValueError("VERSION is empty")
+    if not version.startswith("v"):
+        version = f"v{version}"
+    if not all(char.isalnum() or char in ".-_" for char in version):
+        raise ValueError(f"invalid version: {version!r}")
+    return version
+
+
+def should_skip_dir(path: Path) -> bool:
+    return path.name in SKIP_DIR_NAMES or path.name.startswith(".release-v")
+
+
+def should_skip_file(path: Path) -> bool:
+    if path.name in SKIP_FILE_NAMES or path.name.startswith("~$"):
+        return True
+    if path.suffix.lower() in SKIP_SUFFIXES:
+        return True
+    relative = path.relative_to(ROOT).as_posix()
+    if relative.endswith("/backend/.env") or path.name == ".env":
+        return True
+    if path.name.startswith(".env.") and path.name != ".env.example":
+        return True
+    return False
+
+
+def discover_files() -> list[Path]:
+    files: list[Path] = []
+    for base, dirs, names in os.walk(ROOT):
+        base_path = Path(base)
+        dirs[:] = sorted(
+            name for name in dirs if not should_skip_dir(base_path / name)
+        )
+        for name in sorted(names):
+            path = base_path / name
+            if not should_skip_file(path):
+                files.append(path)
+    return files
+
+
+def validate_source(files: list[Path]) -> None:
+    missing = [str(path) for path in REQUIRED_FILES if not (ROOT / path).is_file()]
+    if missing:
+        raise RuntimeError("release source is incomplete; missing: " + ", ".join(missing))
+
+    relative_files = {path.relative_to(ROOT).as_posix() for path in files}
+    forbidden = sorted(
+        name
+        for name in relative_files
+        if name == "demo-llm.env"
+        or name.endswith("/.env")
+        or "/node_modules/" in f"/{name}/"
+        or "/.venv/" in f"/{name}/"
+    )
+    if forbidden:
+        raise RuntimeError("private/generated files would enter archive: " + ", ".join(forbidden))
+
+    pointers = []
+    for path in files:
+        try:
+            if path.stat().st_size <= 1024 and path.read_bytes().startswith(LFS_HEADER):
+                pointers.append(path.relative_to(ROOT).as_posix())
+        except OSError as exc:
+            raise RuntimeError(f"cannot read {path}: {exc}") from exc
+    if pointers:
+        preview = ", ".join(pointers[:10])
+        raise RuntimeError(
+            f"Git LFS pointer files found ({len(pointers)}): {preview}. "
+            "Run git lfs pull or build from the complete v3 asset."
+        )
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(8 * 1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def validate_archive(archive: Path, version: str, expected_count: int) -> None:
+    prefix = f"XHAUS-{version}/"
+    with zipfile.ZipFile(archive) as handle:
+        bad = handle.testzip()
+        if bad:
+            raise RuntimeError(f"ZIP CRC validation failed at {bad}")
+        names = handle.namelist()
+        if len(names) != expected_count:
+            raise RuntimeError(
+                f"ZIP entry count mismatch: expected {expected_count}, got {len(names)}"
+            )
+        if any(not name.startswith(prefix) for name in names):
+            raise RuntimeError("ZIP contains entries outside its versioned top-level folder")
+        forbidden = [
+            name
+            for name in names
+            if name.endswith("/demo-llm.env")
+            or name.endswith("/.env")
+            or "/node_modules/" in name
+            or "/.venv/" in name
+        ]
+        if forbidden:
+            raise RuntimeError("ZIP contains private/generated entries: " + ", ".join(forbidden))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--version",
+        default=VERSION_FILE.read_text(encoding="utf-8").strip()
+        if VERSION_FILE.is_file()
+        else "",
+        help="release tag, e.g. v4 (defaults to VERSION)",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="validate the source tree without creating the large ZIP",
+    )
+    args = parser.parse_args()
+    version = normalize_version(args.version)
+    files = discover_files()
+    validate_source(files)
+
+    total_size = sum(path.stat().st_size for path in files)
+    print(f"version: {version}")
+    print(f"source files: {len(files):,}")
+    print(f"uncompressed size: {total_size / 1024**3:.2f} GiB")
+    print("credentials: excluded (demo-llm.env is never packaged)")
+    print("Git LFS pointers: none")
+    if args.check:
+        print("release source check: OK")
+        return 0
+
+    DIST.mkdir(parents=True, exist_ok=True)
+    archive = DIST / f"XHAUS-{version}.zip"
+    prefix = PurePosixPath(f"XHAUS-{version}")
+    print(f"building: {archive}")
+    with zipfile.ZipFile(
+        archive,
+        "w",
+        compression=zipfile.ZIP_DEFLATED,
+        compresslevel=6,
+        allowZip64=True,
+    ) as handle:
+        for index, path in enumerate(files, start=1):
+            relative = PurePosixPath(path.relative_to(ROOT).as_posix())
+            handle.write(path, str(prefix / relative))
+            if index % 10_000 == 0:
+                print(f"  archived {index:,}/{len(files):,} files")
+
+    validate_archive(archive, version, len(files))
+    size = archive.stat().st_size
+    if size >= GITHUB_ASSET_LIMIT:
+        raise RuntimeError(
+            f"asset is {size / 1024**3:.2f} GiB, above GitHub's 2 GiB per-file limit"
+        )
+    if size >= SAFETY_LIMIT:
+        print("WARNING: asset is close to GitHub's 2 GiB per-file limit")
+
+    digest = sha256_file(archive)
+    checksum = DIST / f"XHAUS-{version}.zip.sha256"
+    checksum.write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+    sums = DIST / "SHA256SUMS.txt"
+    sums.write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+
+    print(f"archive files: {len(files):,}")
+    print(f"archive size: {size:,} bytes ({size / 1024**3:.2f} GiB)")
+    print(f"sha256: {digest}")
+    print(f"archive validation: OK")
+    print(f"output: {archive}")
+    print(f"checksum: {checksum}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as exc:
+        print(f"[release build error] {exc}", file=sys.stderr)
+        raise SystemExit(1)
